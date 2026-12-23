@@ -1,20 +1,21 @@
 # Mixtape
 
-Remember burning a friend a CD? Mixtape brings that back. Pick one of your Spotify playlists, then say why each song made the cut, as a written note, a voice memo, or both. Add liner notes for the whole thing, then send a link. You can edit your mixtapes; the friends you send them to can only read and listen.
+Remember burning a friend a CD? Mixtape brings that back. Pick one of your Spotify playlists, then say why each song made the cut in a written note. Add liner notes for the whole thing, then send a link. You can edit your mixtapes; the friends you send them to can only read and listen.
 
 ## Features
 
 - **Spotify sign-in** with the Authorization Code + PKCE flow. No client secret, so it runs entirely in the browser.
 - **Mixtapes from playlists**: a title, who it's for, who it's from, and liner notes.
-- **Per-track notes**: a written "why this song" and an optional voice memo recorded in the browser.
-- **Read-only sharing**: a short link that opens a friend's view, with notes and voice memos but no editing controls.
+- **Per-track notes**: a written "why this song".
+- **Voice memos** (hidden for now): recorded in the browser and included in share links. Set `VITE_VOICE_MEMOS=true` and rebuild to turn them on. While they're off, memos already recorded stay in the browser and aren't shared.
+- **Read-only sharing**: a short link that opens a friend's view, with your notes but no editing controls.
 - **Accessible**: semantic landmarks, a skip link, labelled controls, focus moved to the heading on navigation, visible focus, 44px targets, reduced-motion support, and axe checks in both unit and end-to-end tests.
 - **Ready to translate**: every string is in [`src/i18n/locales/en.json`](src/i18n/locales/en.json) (i18next), and dates, durations and lists go through `Intl`.
 
 ## How it stores things
 
 - **Your mixtapes** are saved in your browser's `localStorage` through the `MixtapeRepository` interface ([`src/lib/storage.ts`](src/lib/storage.ts)). That's limited to about 5 MB, voice memos included. The app shows an error if it fills up.
-- **Shared copies** are saved online only when you choose **Create link**. The link is short (`/s/<id>`) and includes voice memos. It stays the same when you update the shared copy, and stops working when you stop sharing or delete the mixtape.
+- **Shared copies** are saved online only when you choose **Create link**. The link is short (`/s/<id>`) and includes voice memos if they're turned on. It stays the same when you update the shared copy, and stops working when you stop sharing or delete the mixtape.
 
 ### The share API
 
