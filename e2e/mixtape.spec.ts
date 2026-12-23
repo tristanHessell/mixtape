@@ -202,7 +202,7 @@ test.describe('shared view', () => {
     const player = page.getByRole('region', { name: 'Player' });
     await expect(player).toContainText('1 of 4: Dancing in the Kitchen');
     await expect(page.getByRole('button', { name: 'Pause Dancing in the Kitchen' })).toBeVisible();
-    await expect(player).toBeInViewport({ ratio: 1 });
+    await expect(player).toBeInViewport({ ratio: 0.99 }); // allow for part-pixel rounding
     await expectAccessible(page);
     await expect(page).toHaveScreenshot('player.png');
 
