@@ -4,9 +4,13 @@ import axe from 'axe-core';
 import type { ReactElement } from 'react';
 import { ServicesProvider, type Services } from '../lib/services';
 import { LocalStorageMixtapeRepository } from '../lib/storage';
+import type { ShareClient } from '../lib/shareClient';
+import { toShared } from '../lib/share';
 import type { SpotifyAuth } from '../lib/spotify/auth';
 import type { SpotifyClient } from '../lib/spotify/api';
-import { playlists, tracks } from './fixtures';
+import { makeMixtape, playlists, tracks } from './fixtures';
+
+export const SHARE_ID = 'abcdefgh12345678';
 
 export function fakeServices(overrides: Partial<Services> = {}) {
   const auth = {
@@ -22,10 +26,17 @@ export function fakeServices(overrides: Partial<Services> = {}) {
     getPlaylistTracks: vi.fn(async () => tracks),
     getPlaylist: vi.fn(async () => playlists[0]),
   } as unknown as SpotifyClient;
+  const shares = {
+    get: vi.fn(async () => toShared(makeMixtape())),
+    publish: vi.fn(async () => SHARE_ID),
+    remove: vi.fn(async () => {}),
+    memoUrl: (id: string, hash: string) => `/api/shares/${id}/memos/${hash}`,
+  } as unknown as ShareClient;
   return {
     repository: new LocalStorageMixtapeRepository(),
     auth,
     spotify,
+    shares,
     redirect: vi.fn(),
     ...overrides,
   } satisfies Services;

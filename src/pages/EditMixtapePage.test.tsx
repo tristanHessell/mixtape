@@ -1,7 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EditMixtapePage } from './EditMixtapePage';
-import { expectNoAxeViolations, fakeServices, renderRoute } from '../test/render';
+import { SHARE_ID, expectNoAxeViolations, fakeServices, renderRoute } from '../test/render';
 import { makeMixtape } from '../test/fixtures';
 import { LocalStorageMixtapeRepository, StorageQuotaError } from '../lib/storage';
 
@@ -11,7 +11,7 @@ async function setup(mixtape = makeMixtape()) {
   const services = fakeServices({ repository });
   const view = renderRoute(<EditMixtapePage />, { path: '/mixtapes/:id', route: `/mixtapes/${mixtape.id}`, services });
   await screen.findByRole('heading', { level: 1, name: mixtape.title || 'Untitled mixtape' });
-  return { ...view, repository };
+  return { ...view, repository, services };
 }
 
 describe('EditMixtapePage', () => {
@@ -68,33 +68,40 @@ describe('EditMixtapePage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('storage is full');
   });
 
-  it('opens the share dialog and copies the link', async () => {
-    await setup(makeMixtape({ notes: { t1: { text: 'a', voiceMemo: 'data:audio/webm;base64,AA' } } }));
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  it('marks the shared copy as out of date after an edit', async () => {
+    const { repository } = await setup(makeMixtape({ share: { id: SHARE_ID, stale: false } }));
+    await userEvent.type(screen.getByLabelText('For'), '!');
+    expect((await repository.get('m1'))?.share).toEqual({ id: SHARE_ID, stale: true });
+  });
 
+  it('remembers a new link, and forgets it when sharing stops', async () => {
+    const { repository } = await setup();
     await userEvent.click(screen.getByRole('button', { name: 'Share' }));
-    const dialog = screen.getByRole('dialog', { name: 'Share this mixtape' });
-    const link = within(dialog).getByLabelText('Share link');
-    expect((link as HTMLInputElement).value).toMatch(/\/shared#.+/);
-    expect(within(dialog).getByText("1 voice memo isn't included in the link yet.")).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: 'Preview as a friend' })).toHaveAttribute('href', (link as HTMLInputElement).value);
-    fireEvent.focus(link);
+    await userEvent.click(screen.getByRole('button', { name: 'Create link' }));
+    expect(await screen.findByLabelText('Share link')).toHaveValue(`${window.location.origin}/s/${SHARE_ID}`);
+    expect((await repository.get('m1'))?.share).toEqual({ id: SHARE_ID, stale: false });
 
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Copy link' }));
-    expect(writeText).toHaveBeenCalledWith((link as HTMLInputElement).value);
-    expect(within(dialog).getByText('Link copied')).toBeInTheDocument();
-
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
+    expect(await screen.findByRole('button', { name: 'Create link' })).toBeInTheDocument();
+    expect(await repository.get('m1')).not.toHaveProperty('share');
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('tells you when copying fails', async () => {
-    await setup();
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error()) }, configurable: true });
-    await userEvent.click(screen.getByRole('button', { name: 'Share' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Copy link' }));
-    expect(screen.getByText(/Couldn't copy/)).toBeInTheDocument();
+  it('removes the shared copy when deleting, and keeps everything if that fails', async () => {
+    const { repository, services } = await setup(makeMixtape({ share: { id: SHARE_ID, stale: false } }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.mocked(services.shares.remove).mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete mixtape' }));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Its shared link will stop working.'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('nothing was deleted');
+    expect(await repository.get('m1')).toBeDefined();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete mixtape' }));
+    expect(await screen.findByText('/')).toBeInTheDocument();
+    expect(services.shares.remove).toHaveBeenLastCalledWith(SHARE_ID);
+    expect(await repository.get('m1')).toBeUndefined();
   });
 
   it('deletes after confirmation', async () => {
@@ -109,7 +116,17 @@ describe('EditMixtapePage', () => {
     expect(await repository.get('m1')).toBeUndefined();
   });
 
+  it('hides voice memos unless they are turned on, and keeps existing ones', async () => {
+    const voiceMemo = 'data:audio/webm;base64,AA';
+    const { repository } = await setup(makeMixtape({ notes: { t1: { text: 'a', voiceMemo } } }));
+    expect(screen.queryByLabelText(/voice memo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/voice memo/i)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Why Dancing in the Kitchen?'), 'b');
+    expect((await repository.get('m1'))?.notes.t1).toEqual({ text: 'ab', voiceMemo });
+  });
+
   it('removes a voice memo', async () => {
+    vi.stubEnv('VITE_VOICE_MEMOS', 'true');
     const { repository } = await setup(makeMixtape({ notes: { t1: { text: 'a', voiceMemo: 'data:audio/webm;base64,AA' } } }));
     expect(screen.getByLabelText('Voice memo for Dancing in the Kitchen')).toBeInTheDocument();
     await act(() => userEvent.click(screen.getByRole('button', { name: 'Remove voice memo for Dancing in the Kitchen' })));

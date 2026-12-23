@@ -15,7 +15,7 @@ export function App() {
         <Route path="callback" element={<CallbackPage />} />
         <Route path="new" element={<NewMixtapePage />} />
         <Route path="mixtapes/:id" element={<EditMixtapePage />} />
-        <Route path="shared" element={<SharedMixtapePage />} />
+        <Route path="s/:id" element={<SharedMixtapePage />} />
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>

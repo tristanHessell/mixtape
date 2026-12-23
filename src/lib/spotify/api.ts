@@ -1,3 +1,4 @@
+import { fetchWithRetry } from '../http';
 import type { PlaylistSummary, Track } from '../types';
 
 export const API_BASE = 'https://api.spotify.com/v1';
@@ -90,7 +91,7 @@ export class SpotifyClient {
   private async get<T>(url: string): Promise<T> {
     const token = await this.getToken();
     if (!token) throw new SpotifyApiError(401, 'Not signed in to Spotify');
-    const response = await this.fetchFn(url.startsWith('http') ? url : `${API_BASE}${url}`, {
+    const response = await fetchWithRetry(this.fetchFn, url.startsWith('http') ? url : `${API_BASE}${url}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!response.ok) throw new SpotifyApiError(response.status);

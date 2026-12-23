@@ -8,7 +8,7 @@
       "new": "New mixtape",
       "label": "Main"
     },
-    "footer": "Mixtapes are saved in this browser only.",
+    "footer": "Mixtapes are saved in this browser. Sharing one saves a copy online.",
     "loading": "Loading…"
   },
   "spotify": {
@@ -59,20 +59,33 @@
     "whyHint": "Does it remind you of them? A moment you shared?",
     "saved": "All changes saved",
     "saving": "Saving…",
-    "saveError": "This browser's storage is full, so the last change wasn't saved. Try a shorter voice memo.",
+    "saveError": "This browser's storage is full, so the last change wasn't saved. Deleting a mixtape you don't need frees up space.",
     "share": "Share",
     "shareTitle": "Share this mixtape",
-    "shareIntro": "Anyone with this link can listen and read your notes, but only you can edit.",
+    "shareIntro": "Anyone with the link can read your notes, but only you can edit.",
+    "shareIntroVoice": "Anyone with the link can read your notes and play your voice memos, but only you can edit.",
     "shareLink": "Share link",
     "copy": "Copy link",
     "copied": "Link copied",
     "copyFailed": "Couldn't copy. Select the link and copy it yourself.",
-    "voiceOmitted_one": "{{count}} voice memo isn't included in the link yet.",
-    "voiceOmitted_other": "{{count}} voice memos aren't included in the link yet.",
     "preview": "Preview as a friend",
     "delete": "Delete mixtape",
     "deleteConfirm": "Delete \"{{title}}\"? This can't be undone.",
-    "close": "Close"
+    "close": "Close",
+    "shareCreateHint": "Creating a link saves a copy of this mixtape online.",
+    "shareCreate": "Create link",
+    "shareUpdate": "Update shared copy",
+    "shareWorking": "Saving the shared copy…",
+    "shareUpdated": "Shared copy is up to date.",
+    "shareStale": "You've made changes since you shared this. Friends won't see them until you update the shared copy.",
+    "shareError": "We couldn't save the shared copy. Please try again.",
+    "shareNotOwner": "This was shared from a different Spotify account. Connect that account to change it.",
+    "shareConnect": "Connect Spotify to create or change a link.",
+    "shareStop": "Stop sharing",
+    "shareStopConfirm": "Stop sharing? The link will stop working for everyone.",
+    "shareStopError": "We couldn't stop sharing. Please try again.",
+    "deleteSharedConfirm": "Delete \"{{title}}\"? Its shared link will stop working. This can't be undone.",
+    "deleteError": "We couldn't remove the shared copy, so nothing was deleted. Check that you're connected to Spotify, then try again."
   },
   "voice": {
     "record": "Record a voice memo for {{name}}",
@@ -90,10 +103,12 @@
     "fromTo": "From {{sender}}, for {{recipient}}",
     "from": "From {{sender}}",
     "to": "For {{recipient}}",
-    "invalid": "This mixtape link is broken or incomplete.",
+    "invalid": "We couldn't find this mixtape. The link may be incomplete, or it may no longer be shared.",
     "readOnly": "You're viewing a shared mixtape.",
     "editYours": "Edit this mixtape",
-    "noNote": "No note for this one. Just listen."
+    "noNote": "No note for this one. Just listen.",
+    "loadError": "We couldn't load this mixtape.",
+    "retry": "Try again"
   },
   "track": {
     "by": "by {{artists}}",

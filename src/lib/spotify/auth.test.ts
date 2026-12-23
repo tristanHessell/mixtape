@@ -3,7 +3,7 @@ import { SpotifyAuth, SpotifyAuthError, TOKEN_URL, codeChallenge, defaultAuthCon
 const config = { clientId: 'client-123', redirectUri: 'http://localhost/callback' };
 
 function tokenResponse(body: object, ok = true) {
-  return { ok, json: async () => body } as Response;
+  return { ok, status: ok ? 200 : 400, json: async () => body } as Response;
 }
 
 function makeAuth(fetchFn = vi.fn(), now = () => 1_000_000) {
@@ -108,6 +108,28 @@ describe('SpotifyAuth', () => {
     localStorage.setItem('mixtape:spotify:token', JSON.stringify({ accessToken: 'x', expiresAt: 0 }));
     expect(await auth.getAccessToken()).toBeUndefined();
     expect(auth.isLoggedIn()).toBe(false);
+  });
+
+  it('shares one refresh between callers that arrive together', async () => {
+    const fetchFn = vi.fn(async () => tokenResponse({ access_token: 'NEW', refresh_token: 'R2', expires_in: 3600 }));
+    const { auth } = makeAuth(fetchFn);
+    localStorage.setItem('mixtape:spotify:token', JSON.stringify({ accessToken: 'x', refreshToken: 'r', expiresAt: 0 }));
+    expect(await Promise.all([auth.getAccessToken(), auth.getAccessToken()])).toEqual(['NEW', 'NEW']);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays signed in when a refresh fails for a temporary reason, and can try again', async () => {
+    const fetchFn = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('offline'))
+      .mockResolvedValueOnce({ ok: false, status: 503 } as Response)
+      .mockResolvedValueOnce(tokenResponse({ access_token: 'NEW', expires_in: 3600 }));
+    const { auth } = makeAuth(fetchFn);
+    localStorage.setItem('mixtape:spotify:token', JSON.stringify({ accessToken: 'x', refreshToken: 'r', expiresAt: 0 }));
+    await expect(auth.getAccessToken()).rejects.toThrow('offline');
+    await expect(auth.getAccessToken()).rejects.toThrow('token_request_failed');
+    expect(auth.isLoggedIn()).toBe(true);
+    expect(await auth.getAccessToken()).toBe('NEW');
   });
 
   it('treats missing or corrupt tokens as signed out', async () => {

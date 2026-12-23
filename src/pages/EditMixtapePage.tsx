@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../lib/services';
 import type { Mixtape, TrackNote } from '../lib/types';
+import { voiceMemosEnabled } from '../lib/features';
 import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { TrackHeader } from '../components/TrackHeader';
@@ -14,11 +15,12 @@ type SaveState = 'saved' | 'saving' | 'error';
 export function EditMixtapePage() {
   const { id = '' } = useParams();
   const { t } = useTranslation();
-  const { repository } = useServices();
+  const { repository, shares } = useServices();
   const navigate = useNavigate();
   const [mixtape, setMixtape] = useState<Mixtape | null | undefined>();
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [sharing, setSharing] = useState(false);
+  const [deleteFailed, setDeleteFailed] = useState(false);
   useDocumentTitle(mixtape ? mixtape.title || t('home.untitled') : t('edit.title'));
 
   useEffect(() => {
@@ -50,19 +52,30 @@ export function EditMixtapePage() {
 
   const keys = trackKeys(mixtape.tracks);
 
+  /** A change friends can't see until the shared copy is updated. */
+  const edit = (next: Mixtape) => update(next.share ? { ...next, share: { ...next.share, stale: true } } : next);
+
   const setField = (field: 'title' | 'description' | 'recipient' | 'sender', value: string) =>
-    update({ ...mixtape, [field]: value });
+    edit({ ...mixtape, [field]: value });
 
   const setNote = (key: string, patch: Partial<TrackNote>) => {
     const current: TrackNote = mixtape.notes[key] ?? { text: '' };
     const merged: TrackNote = { ...current, ...patch };
     if (!merged.voiceMemo) delete merged.voiceMemo;
-    update({ ...mixtape, notes: { ...mixtape.notes, [key]: merged } });
+    edit({ ...mixtape, notes: { ...mixtape.notes, [key]: merged } });
   };
 
   async function remove() {
     if (!mixtape) return;
-    if (!window.confirm(t('edit.deleteConfirm', { title: mixtape.title || t('home.untitled') }))) return;
+    const title = mixtape.title || t('home.untitled');
+    if (!window.confirm(t(mixtape.share ? 'edit.deleteSharedConfirm' : 'edit.deleteConfirm', { title }))) return;
+    setDeleteFailed(false);
+    try {
+      if (mixtape.share) await shares.remove(mixtape.share.id);
+    } catch {
+      setDeleteFailed(true);
+      return;
+    }
     await repository.remove(mixtape.id);
     navigate('/');
   }
@@ -158,11 +171,13 @@ export function EditMixtapePage() {
                     {t('edit.whyHint')}
                   </p>
                 </div>
-                <VoiceMemo
-                  trackName={track.name}
-                  value={note?.voiceMemo}
-                  onChange={(voiceMemo) => setNote(key, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
-                />
+                {voiceMemosEnabled() && (
+                  <VoiceMemo
+                    trackName={track.name}
+                    value={note?.voiceMemo}
+                    onChange={(voiceMemo) => setNote(key, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
+                  />
+                )}
               </li>
             );
           })}
@@ -170,12 +185,26 @@ export function EditMixtapePage() {
       </section>
 
       <div className="danger-zone">
+        {deleteFailed && (
+          <p role="alert" className="notice notice-error">
+            {t('edit.deleteError')}
+          </p>
+        )}
         <button type="button" className="button button-danger" onClick={() => void remove()}>
           {t('edit.delete')}
         </button>
       </div>
 
-      <ShareDialog mixtape={mixtape} open={sharing} onClose={() => setSharing(false)} />
+      <ShareDialog
+        mixtape={mixtape}
+        open={sharing}
+        onClose={() => setSharing(false)}
+        onShareChange={(share) => {
+          const next = { ...mixtape };
+          delete next.share;
+          update(share ? { ...next, share } : next);
+        }}
+      />
     </div>
   );
 }

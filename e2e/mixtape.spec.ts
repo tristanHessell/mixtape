@@ -1,13 +1,18 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mockSpotify, playlistsResponse, seedMixtape, shareHash, signIn } from './fixtures/spotify';
+import { SHARE_ID, fakeServer, mockShares, sharedMixtape, type FakeServer } from './fixtures/shares';
+import { mockSpotify, playlistsResponse, savedMixtape, seedMixtape, signIn } from './fixtures/spotify';
 
 async function expectAccessible(page: import('@playwright/test').Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
   expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
 }
 
+let server: FakeServer;
+
 test.beforeEach(async ({ page }) => {
+  server = fakeServer();
+  await mockShares(page, server);
   await mockSpotify(page);
 });
 
@@ -73,14 +78,18 @@ test.describe('making a mixtape', () => {
     await page.getByRole('button', { name: 'Share' }).click();
     const dialog = page.getByRole('dialog', { name: 'Share this mixtape' });
     await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Create link' }).click();
+    await expect(dialog.getByLabel('Share link')).toBeFocused();
     await dialog.getByRole('button', { name: 'Copy link' }).click();
     await expect(dialog.getByText('Link copied')).toBeVisible();
     const shareUrl = await dialog.getByLabel('Share link').inputValue();
+    expect(new URL(shareUrl).pathname).toBe(`/s/${SHARE_ID}`);
 
     // A friend opening the link sees it read-only.
     const friend = await context.browser()!.newContext();
     const friendPage = await friend.newPage();
     await mockSpotify(friendPage);
+    await mockShares(friendPage, server);
     await friendPage.goto(shareUrl);
     await expect(friendPage.getByRole('heading', { level: 1, name: 'For the long drive' })).toBeVisible();
     await expect(friendPage.getByText('From Alex, for Sam')).toBeVisible();
@@ -111,14 +120,51 @@ test.describe('making a mixtape', () => {
   });
 
   test('share dialog', async ({ page }) => {
-    await seedMixtape(page);
+    await seedMixtape(page, { ...savedMixtape, share: { id: SHARE_ID, stale: true } });
     await page.goto('/mixtapes/mix-1');
     await page.getByRole('button', { name: 'Share' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectAccessible(page);
-    await expect(page).toHaveScreenshot('share-dialog.png', { mask: [page.getByLabel('Share link')] });
+    await expect(page).toHaveScreenshot('share-dialog.png');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toBeHidden();
+  });
+
+  test('a friend gets updates, but not hidden voice memos, until you stop sharing', async ({ page, context }) => {
+    const voiceMemo = `data:audio/webm;codecs=opus;base64,${Buffer.from('memo').toString('base64')}`;
+    await seedMixtape(page, { ...savedMixtape, notes: { ...savedMixtape.notes, t2: { text: '', voiceMemo } } });
+    await page.goto('/mixtapes/mix-1');
+    await expect(page.getByLabel('Why Highway Postcards?')).toBeVisible();
+    await expect(page.getByText(/voice memo/i)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Share' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', { name: 'Create link' }).click();
+    const shareUrl = await dialog.getByLabel('Share link').inputValue();
+
+    const friend = await context.browser()!.newContext();
+    const friendPage = await friend.newPage();
+    await mockSpotify(friendPage);
+    await mockShares(friendPage, server);
+    await friendPage.goto(shareUrl);
+    await expect(friendPage.getByRole('heading', { level: 1, name: 'For the long drive' })).toBeVisible();
+    await expect(friendPage.locator('audio')).toHaveCount(0);
+    expect(server.memos.size).toBe(0);
+    await expectAccessible(friendPage);
+
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await page.getByLabel('Title').fill('Changed');
+    await page.getByRole('button', { name: 'Share' }).click();
+    await dialog.getByRole('button', { name: 'Update shared copy' }).click();
+    await expect(dialog.getByText('Shared copy is up to date.')).toBeVisible();
+    await friendPage.reload();
+    await expect(friendPage.getByRole('heading', { level: 1, name: 'Changed' })).toBeVisible();
+
+    page.once('dialog', (d) => void d.accept());
+    await dialog.getByRole('button', { name: 'Stop sharing' }).click();
+    await expect(dialog.getByRole('button', { name: 'Create link' })).toBeVisible();
+    await friendPage.reload();
+    await expect(friendPage.getByRole('alert')).toContainText('no longer be shared');
+    await friend.close();
   });
 
   test('home lists your mixtapes', async ({ page }) => {
@@ -141,7 +187,8 @@ test.describe('making a mixtape', () => {
 
 test.describe('shared view', () => {
   test('friend view', async ({ page }) => {
-    await page.goto(`/shared#${shareHash()}`);
+    server.mixtapes.set(SHARE_ID, sharedMixtape);
+    await page.goto(`/s/${SHARE_ID}`);
     await expect(page.getByRole('heading', { level: 1, name: 'For the long drive' })).toBeVisible();
     await expect(page.getByText('wooden spoon')).toBeVisible();
     await expectAccessible(page);
@@ -149,8 +196,8 @@ test.describe('shared view', () => {
   });
 
   test('broken link', async ({ page }) => {
-    await page.goto('/shared#nope');
-    await expect(page.getByRole('alert')).toContainText('broken or incomplete');
+    await page.goto('/s/nope');
+    await expect(page.getByRole('alert')).toContainText('may be incomplete');
   });
 
   test('unknown page', async ({ page }) => {
