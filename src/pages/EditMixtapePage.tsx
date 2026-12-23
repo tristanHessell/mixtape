@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../lib/services';
 import type { Mixtape, TrackNote } from '../lib/types';
+import { voiceMemosEnabled } from '../lib/features';
 import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { TrackHeader } from '../components/TrackHeader';
@@ -170,11 +171,13 @@ export function EditMixtapePage() {
                     {t('edit.whyHint')}
                   </p>
                 </div>
-                <VoiceMemo
-                  trackName={track.name}
-                  value={note?.voiceMemo}
-                  onChange={(voiceMemo) => setNote(key, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
-                />
+                {voiceMemosEnabled() && (
+                  <VoiceMemo
+                    trackName={track.name}
+                    value={note?.voiceMemo}
+                    onChange={(voiceMemo) => setNote(key, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
+                  />
+                )}
               </li>
             );
           })}

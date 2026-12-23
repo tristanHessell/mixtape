@@ -116,7 +116,17 @@ describe('EditMixtapePage', () => {
     expect(await repository.get('m1')).toBeUndefined();
   });
 
+  it('hides voice memos unless they are turned on, and keeps existing ones', async () => {
+    const voiceMemo = 'data:audio/webm;base64,AA';
+    const { repository } = await setup(makeMixtape({ notes: { t1: { text: 'a', voiceMemo } } }));
+    expect(screen.queryByLabelText(/voice memo/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/voice memo/i)).not.toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Why Dancing in the Kitchen?'), 'b');
+    expect((await repository.get('m1'))?.notes.t1).toEqual({ text: 'ab', voiceMemo });
+  });
+
   it('removes a voice memo', async () => {
+    vi.stubEnv('VITE_VOICE_MEMOS', 'true');
     const { repository } = await setup(makeMixtape({ notes: { t1: { text: 'a', voiceMemo: 'data:audio/webm;base64,AA' } } }));
     expect(screen.getByLabelText('Voice memo for Dancing in the Kitchen')).toBeInTheDocument();
     await act(() => userEvent.click(screen.getByRole('button', { name: 'Remove voice memo for Dancing in the Kitchen' })));

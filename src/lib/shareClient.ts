@@ -20,6 +20,7 @@ export class ShareClient {
   constructor(
     private readonly getToken: () => Promise<string | undefined>,
     private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
+    private readonly options = { voiceMemos: true },
   ) {}
 
   /** Undefined if nothing is shared under this id. */
@@ -39,7 +40,7 @@ export class ShareClient {
     const memos = new Map<string, { type: string; bytes: ArrayBuffer }>();
     const hashes = new Map<string, string>();
     for (const [key, note] of Object.entries(mixtape.notes)) {
-      if (!note.voiceMemo) continue;
+      if (!note.voiceMemo || !this.options.voiceMemos) continue;
       const memo = decodeDataUrl(note.voiceMemo);
       const hash = await sha256Hex(memo.bytes);
       memos.set(hash, memo);

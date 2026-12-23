@@ -130,10 +130,12 @@ test.describe('making a mixtape', () => {
     await expect(page.getByRole('dialog')).toBeHidden();
   });
 
-  test('a friend gets voice memos and updates until you stop sharing', async ({ page, context }) => {
+  test('a friend gets updates, but not hidden voice memos, until you stop sharing', async ({ page, context }) => {
     const voiceMemo = `data:audio/webm;codecs=opus;base64,${Buffer.from('memo').toString('base64')}`;
     await seedMixtape(page, { ...savedMixtape, notes: { ...savedMixtape.notes, t2: { text: '', voiceMemo } } });
     await page.goto('/mixtapes/mix-1');
+    await expect(page.getByLabel('Why Highway Postcards?')).toBeVisible();
+    await expect(page.getByText(/voice memo/i)).toHaveCount(0);
     await page.getByRole('button', { name: 'Share' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Create link' }).click();
@@ -144,11 +146,9 @@ test.describe('making a mixtape', () => {
     await mockSpotify(friendPage);
     await mockShares(friendPage, server);
     await friendPage.goto(shareUrl);
-    const player = friendPage.getByLabel('Voice memo for Highway Postcards');
-    await expect(player).toBeVisible();
-    const src = await player.getAttribute('src');
-    const audio = await friendPage.evaluate(async (u) => (await fetch(u)).text(), src!);
-    expect(audio).toBe('memo');
+    await expect(friendPage.getByRole('heading', { level: 1, name: 'For the long drive' })).toBeVisible();
+    await expect(friendPage.locator('audio')).toHaveCount(0);
+    expect(server.memos.size).toBe(0);
     await expectAccessible(friendPage);
 
     await dialog.getByRole('button', { name: 'Close' }).click();

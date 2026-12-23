@@ -10,6 +10,7 @@ afterEach(() => {
     sessionStorage.clear();
   }
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 // jsdom has no <dialog> support.

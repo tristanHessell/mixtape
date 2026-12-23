@@ -32,6 +32,15 @@ describe('ShareDialog', () => {
     await waitFor(() => expect(onShareChange).toHaveBeenCalledWith({ id: SHARE_ID, stale: false }));
   });
 
+  it('mentions voice memos only when they are turned on', () => {
+    const first = setup();
+    expect(screen.queryByText(/voice memos/)).not.toBeInTheDocument();
+    first.unmount();
+    vi.stubEnv('VITE_VOICE_MEMOS', 'true');
+    setup();
+    expect(screen.getByText(/play your voice memos/)).toBeInTheDocument();
+  });
+
   it('copies and previews an existing link', async () => {
     const writeText = vi.fn(async () => {});
     mockClipboard(writeText);

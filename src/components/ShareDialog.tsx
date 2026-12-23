@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Mixtape } from '../lib/types';
 import { buildShareUrl } from '../lib/share';
+import { voiceMemosEnabled } from '../lib/features';
 import { ShareError } from '../lib/shareClient';
 import { useServices } from '../lib/services';
 import { ConnectSpotify } from '../pages/ConnectSpotify';
@@ -88,7 +89,7 @@ export function ShareDialog({ mixtape, open, onClose, onShareChange }: Props) {
   return (
     <dialog ref={ref} className="dialog" aria-labelledby="share-title" tabIndex={-1} onClose={onClose}>
       <h2 id="share-title">{t('edit.shareTitle')}</h2>
-      <p>{t('edit.shareIntro')}</p>
+      <p>{t(voiceMemosEnabled() ? 'edit.shareIntroVoice' : 'edit.shareIntro')}</p>
       {share ? (
         <>
           <label htmlFor="share-url">{t('edit.shareLink')}</label>

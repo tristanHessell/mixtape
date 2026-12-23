@@ -61,6 +61,18 @@ describe('sharing a mixtape', () => {
     expect(await audio.text()).toBe('hello');
   });
 
+  it('leaves voice memos out when they are turned off', async () => {
+    const quiet = new ShareClient(
+      async () => 'user-alex',
+      (url, init) => handleShares(new Request(`${ORIGIN}${url}`, init), deps),
+      { voiceMemos: false },
+    );
+    const id = await quiet.publish(makeMixtape({ notes: { t1: { text: 'hi', voiceMemo: memo('private') } } }));
+    expect((await friend.get(id))?.tracks[0]).toMatchObject({ note: 'hi' });
+    expect((await friend.get(id))?.tracks[0]).not.toHaveProperty('voiceMemo');
+    expect(await memoKeys(id)).toEqual([]);
+  });
+
   it('keeps the link when updating, and removes replaced memos', async () => {
     const id = await alex.publish(makeMixtape({ notes: { t1: { text: '', voiceMemo: memo('one') }, t2: { text: '', voiceMemo: memo('two') } } }));
     const update = makeMixtape({ title: 'New', notes: { t1: { text: '', voiceMemo: memo('three') }, t2: { text: '', voiceMemo: memo('two') } }, share: { id, stale: true } });
