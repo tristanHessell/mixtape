@@ -1,4 +1,5 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
+import { trackKeys } from './trackKeys';
 import type { Mixtape, Track } from './types';
 
 /**
@@ -19,6 +20,7 @@ export interface SharedMixtape {
 }
 
 export function toShared(mixtape: Mixtape): SharedMixtape {
+  const keys = trackKeys(mixtape.tracks);
   return {
     v: 1,
     id: mixtape.id,
@@ -27,7 +29,7 @@ export function toShared(mixtape: Mixtape): SharedMixtape {
     recipient: mixtape.recipient,
     sender: mixtape.sender,
     playlist: mixtape.playlist,
-    tracks: mixtape.tracks.map((track) => ({ ...track, note: mixtape.notes[track.id]?.text ?? '' })),
+    tracks: mixtape.tracks.map((track, index) => ({ ...track, note: mixtape.notes[keys[index]!]?.text ?? '' })),
     omittedVoiceMemos: Object.values(mixtape.notes).filter((note) => note.voiceMemo).length,
   };
 }

@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NewMixtapePage } from './NewMixtapePage';
 import { expectNoAxeViolations, fakeServices, renderRoute } from '../test/render';
+import { SpotifyApiError } from '../lib/spotify/api';
 import { playlists } from '../test/fixtures';
 
 describe('NewMixtapePage', () => {
@@ -38,9 +39,9 @@ describe('NewMixtapePage', () => {
 
   it('shows an empty state', async () => {
     const services = fakeServices();
-    vi.mocked(services.spotify.getMyPlaylists).mockResolvedValue([]);
+    vi.mocked(services.spotify.getMyPlaylists).mockResolvedValue({ playlists: [], followedCount: 0 });
     renderRoute(<NewMixtapePage />, { services });
-    expect(await screen.findByText("You don't have any playlists on Spotify yet.")).toBeInTheDocument();
+    expect(await screen.findByText("You don't have any playlists of your own on Spotify yet.")).toBeInTheDocument();
   });
 
   it('recovers from a failed load with retry', async () => {
@@ -57,6 +58,24 @@ describe('NewMixtapePage', () => {
     vi.mocked(services.spotify.getPlaylistTracks).mockRejectedValue(new Error('500'));
     renderRoute(<NewMixtapePage />, { services });
     await userEvent.click(await screen.findByRole('button', { name: /Road trip 2019/ }));
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(await screen.findByRole('alert')).toHaveTextContent("We couldn't make a mixtape from that playlist.");
+  });
+
+  it("explains when Spotify won't share a playlist, and goes back to the list", async () => {
+    const services = fakeServices();
+    vi.mocked(services.spotify.getPlaylistTracks).mockRejectedValue(new SpotifyApiError(403));
+    renderRoute(<NewMixtapePage />, { services });
+    await userEvent.click(await screen.findByRole('button', { name: /Road trip 2019/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Choose one you own or collaborate on.');
+    await userEvent.click(screen.getByRole('button', { name: 'Back to playlists' }));
+    expect(await screen.findByRole('button', { name: /Road trip 2019/ })).toBeInTheDocument();
+  });
+
+  it('says how many followed playlists are hidden', async () => {
+    const services = fakeServices();
+    vi.mocked(services.spotify.getMyPlaylists).mockResolvedValue({ playlists, followedCount: 2 });
+    const { container } = renderRoute(<NewMixtapePage />, { services });
+    expect(await screen.findByText(/^2 playlists you follow are hidden/)).toBeInTheDocument();
+    await expectNoAxeViolations(container);
   });
 });

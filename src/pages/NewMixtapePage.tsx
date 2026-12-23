@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../lib/services';
+import { SpotifyApiError, type MyPlaylists } from '../lib/spotify/api';
 import type { Mixtape, PlaylistSummary } from '../lib/types';
 import { createId } from '../lib/id';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -9,8 +10,8 @@ import { ConnectSpotify } from './ConnectSpotify';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'error' }
-  | { kind: 'ready'; playlists: PlaylistSummary[] }
+  | { kind: 'error'; message: 'new.loadError' | 'new.tracksError' | 'new.noAccess' }
+  | ({ kind: 'ready' } & MyPlaylists)
   | { kind: 'creating' };
 
 export function NewMixtapePage() {
@@ -23,8 +24,8 @@ export function NewMixtapePage() {
 
   const load = useCallback(() => {
     spotify.getMyPlaylists().then(
-      (playlists) => setState({ kind: 'ready', playlists }),
-      () => setState({ kind: 'error' }),
+      (result) => setState({ kind: 'ready', ...result }),
+      () => setState({ kind: 'error', message: 'new.loadError' }),
     );
   }, [spotify]);
 
@@ -56,8 +57,9 @@ export function NewMixtapePage() {
       };
       await repository.save(mixtape);
       navigate(`/mixtapes/${mixtape.id}`);
-    } catch {
-      setState({ kind: 'error' });
+    } catch (error) {
+      const noAccess = error instanceof SpotifyApiError && error.status === 403;
+      setState({ kind: 'error', message: noAccess ? 'new.noAccess' : 'new.tracksError' });
     }
   }
 
@@ -65,6 +67,9 @@ export function NewMixtapePage() {
     <div className="page">
       <h1>{t('new.title')}</h1>
       <p className="lead">{t('new.intro')}</p>
+      {loggedIn && state.kind === 'ready' && state.followedCount > 0 && (
+        <p className="hint">{t('new.followedHidden', { count: state.followedCount })}</p>
+      )}
       {!loggedIn ? (
         <section className="card">
           <p>{t('home.connectPrompt')}</p>
@@ -76,7 +81,7 @@ export function NewMixtapePage() {
         <p role="status">{t('new.creating')}</p>
       ) : state.kind === 'error' ? (
         <div role="alert" className="notice">
-          <p>{t('new.loadError')}</p>
+          <p>{t(state.message)}</p>
           <button
               type="button"
               className="button button-secondary"
@@ -85,7 +90,7 @@ export function NewMixtapePage() {
                 load();
               }}
             >
-            {t('new.retry')}
+            {t(state.message === 'new.loadError' ? 'new.retry' : 'new.backToPlaylists')}
           </button>
         </div>
       ) : state.playlists.length === 0 ? (

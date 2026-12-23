@@ -24,8 +24,11 @@ interface ApiPlaylist {
   name: string;
   images?: Image[] | null;
   external_urls: { spotify: string };
-  tracks?: { total: number };
+  owner?: { id: string };
+  collaborative?: boolean;
   items?: { total: number };
+  /** The name for `items` before Spotify's February 2026 API changes. */
+  tracks?: { total: number };
 }
 interface ApiTrack {
   id: string | null;
@@ -37,8 +40,16 @@ interface ApiTrack {
   type?: string;
 }
 interface ApiPlaylistItem {
-  track?: ApiTrack | null;
   item?: ApiTrack | null;
+  /** The name for `item` before Spotify's February 2026 API changes. */
+  track?: ApiTrack | null;
+}
+
+export interface MyPlaylists {
+  /** Playlists the user owns or collaborates on. */
+  playlists: PlaylistSummary[];
+  /** How many were left out because the user only follows them. */
+  followedCount: number;
 }
 
 function pickImage(images: Image[] | null | undefined): { imageUrl?: string } {
@@ -50,7 +61,7 @@ export function toPlaylistSummary(p: ApiPlaylist): PlaylistSummary {
   return {
     id: p.id,
     name: p.name,
-    trackCount: p.tracks?.total ?? p.items?.total ?? 0,
+    trackCount: p.items?.total ?? p.tracks?.total ?? 0,
     spotifyUrl: p.external_urls.spotify,
     ...pickImage(p.images),
   };
@@ -97,9 +108,15 @@ export class SpotifyClient {
     return items;
   }
 
-  async getMyPlaylists(): Promise<PlaylistSummary[]> {
-    const playlists = await this.getAll<ApiPlaylist | null>('/me/playlists?limit=50');
-    return playlists.filter((p): p is ApiPlaylist => p !== null).map(toPlaylistSummary);
+  /** Spotify only gives out the songs of playlists you own or collaborate on, so followed ones are left out. */
+  async getMyPlaylists(): Promise<MyPlaylists> {
+    const [me, entries] = await Promise.all([
+      this.get<{ id: string }>('/me'),
+      this.getAll<ApiPlaylist | null>('/me/playlists?limit=50'),
+    ]);
+    const all = entries.filter((p): p is ApiPlaylist => p !== null);
+    const usable = all.filter((p) => p.owner?.id === me.id || p.collaborative);
+    return { playlists: usable.map(toPlaylistSummary), followedCount: all.length - usable.length };
   }
 
   async getPlaylist(id: string): Promise<PlaylistSummary> {
@@ -107,9 +124,9 @@ export class SpotifyClient {
   }
 
   async getPlaylistTracks(id: string): Promise<Track[]> {
-    const items = await this.getAll<ApiPlaylistItem>(`/playlists/${encodeURIComponent(id)}/tracks?limit=100`);
+    const items = await this.getAll<ApiPlaylistItem>(`/playlists/${encodeURIComponent(id)}/items?limit=50`);
     return items
-      .map((item) => item.track ?? item.item)
+      .map((item) => item.item ?? item.track)
       .filter((t): t is ApiTrack => !!t)
       .map(toTrack)
       .filter((t): t is Track => t !== undefined);

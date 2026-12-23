@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../lib/services';
 import type { Mixtape, TrackNote } from '../lib/types';
+import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { TrackHeader } from '../components/TrackHeader';
 import { VoiceMemo } from '../components/VoiceMemo';
@@ -47,14 +48,16 @@ export function EditMixtapePage() {
     );
   }
 
+  const keys = trackKeys(mixtape.tracks);
+
   const setField = (field: 'title' | 'description' | 'recipient' | 'sender', value: string) =>
     update({ ...mixtape, [field]: value });
 
-  const setNote = (trackId: string, patch: Partial<TrackNote>) => {
-    const current: TrackNote = mixtape.notes[trackId] ?? { text: '' };
+  const setNote = (key: string, patch: Partial<TrackNote>) => {
+    const current: TrackNote = mixtape.notes[key] ?? { text: '' };
     const merged: TrackNote = { ...current, ...patch };
     if (!merged.voiceMemo) delete merged.voiceMemo;
-    update({ ...mixtape, notes: { ...mixtape.notes, [trackId]: merged } });
+    update({ ...mixtape, notes: { ...mixtape.notes, [key]: merged } });
   };
 
   async function remove() {
@@ -135,11 +138,12 @@ export function EditMixtapePage() {
         <h2 id="tracks-heading">{t('edit.tracks')}</h2>
         <ol className="track-list">
           {mixtape.tracks.map((track, index) => {
-            const note = mixtape.notes[track.id];
-            const noteId = `note-${track.id}`;
+            const key = keys[index]!;
+            const note = mixtape.notes[key];
+            const noteId = `note-${key}`;
             return (
-              <li key={track.id} className="track" aria-labelledby={`track-${track.id}`}>
-                <TrackHeader track={track} position={index + 1} headingId={`track-${track.id}`} />
+              <li key={key} className="track" aria-labelledby={`track-${key}`}>
+                <TrackHeader track={track} position={index + 1} headingId={`track-${key}`} />
                 <div className="field">
                   <label htmlFor={noteId}>{t('edit.whyLabel', { name: track.name })}</label>
                   <textarea
@@ -148,7 +152,7 @@ export function EditMixtapePage() {
                     rows={2}
                     aria-describedby={`${noteId}-hint`}
                     value={note?.text ?? ''}
-                    onChange={(e) => setNote(track.id, { text: e.target.value })}
+                    onChange={(e) => setNote(key, { text: e.target.value })}
                   />
                   <p id={`${noteId}-hint`} className="hint">
                     {t('edit.whyHint')}
@@ -157,7 +161,7 @@ export function EditMixtapePage() {
                 <VoiceMemo
                   trackName={track.name}
                   value={note?.voiceMemo}
-                  onChange={(voiceMemo) => setNote(track.id, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
+                  onChange={(voiceMemo) => setNote(key, voiceMemo ? { voiceMemo } : { voiceMemo: '' })}
                 />
               </li>
             );

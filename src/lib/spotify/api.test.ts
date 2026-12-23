@@ -42,23 +42,44 @@ describe('mapping', () => {
 });
 
 describe('SpotifyClient', () => {
-  it('pages through my playlists with the bearer token', async () => {
-    const fetchFn = vi
-      .fn()
-      .mockResolvedValueOnce(
-        json({
-          items: [{ id: 'a', name: 'A', external_urls: { spotify: 'u' }, tracks: { total: 1 } }, null],
-          next: 'https://api.spotify.com/v1/me/playlists?offset=50',
-        }),
-      )
-      .mockResolvedValueOnce(json({ items: [{ id: 'b', name: 'B', external_urls: { spotify: 'u' } }], next: null }));
-    const client = new SpotifyClient(async () => 'TOKEN', fetchFn);
+  /** Answers each API path (without the base URL) with a canned body. */
+  const fakeApi = (bodies: Record<string, unknown>) =>
+    vi.fn(async (url: string) => json(bodies[url.replace('https://api.spotify.com/v1', '')])) as unknown as typeof fetch;
 
-    const playlists = await client.getMyPlaylists();
+  it('pages through my playlists with the bearer token', async () => {
+    const mine = { external_urls: { spotify: 'u' }, owner: { id: 'me' } };
+    const fetchFn = fakeApi({
+      '/me': { id: 'me' },
+      '/me/playlists?limit=50': {
+        items: [{ ...mine, id: 'a', name: 'A' }, null],
+        next: 'https://api.spotify.com/v1/me/playlists?offset=50',
+      },
+      '/me/playlists?offset=50': { items: [{ ...mine, id: 'b', name: 'B' }], next: null },
+    });
+    const { playlists, followedCount } = await new SpotifyClient(async () => 'TOKEN', fetchFn).getMyPlaylists();
     expect(playlists.map((p) => p.id)).toEqual(['a', 'b']);
-    expect(fetchFn.mock.calls[0]![0]).toBe('https://api.spotify.com/v1/me/playlists?limit=50');
-    expect(fetchFn.mock.calls[0]![1]).toEqual({ headers: { Authorization: 'Bearer TOKEN' } });
-    expect(fetchFn.mock.calls[1]![0]).toBe('https://api.spotify.com/v1/me/playlists?offset=50');
+    expect(followedCount).toBe(0);
+    expect(fetchFn).toHaveBeenCalledWith('https://api.spotify.com/v1/me/playlists?limit=50', {
+      headers: { Authorization: 'Bearer TOKEN' },
+    });
+  });
+
+  it('leaves out playlists the user only follows', async () => {
+    const base = { name: 'P', external_urls: { spotify: 'u' } };
+    const fetchFn = fakeApi({
+      '/me': { id: 'me' },
+      '/me/playlists?limit=50': {
+        items: [
+          { ...base, id: 'own', owner: { id: 'me' }, collaborative: false },
+          { ...base, id: 'followed', owner: { id: 'spotify' }, collaborative: false },
+          { ...base, id: 'shared', owner: { id: 'friend' }, collaborative: true },
+        ],
+        next: null,
+      },
+    });
+    const { playlists, followedCount } = await new SpotifyClient(async () => 'T', fetchFn).getMyPlaylists();
+    expect(playlists.map((p) => p.id)).toEqual(['own', 'shared']);
+    expect(followedCount).toBe(1);
   });
 
   it('gets playlist tracks from either track or item fields', async () => {
@@ -67,7 +88,7 @@ describe('SpotifyClient', () => {
     );
     const client = new SpotifyClient(async () => 'T', fetchFn);
     expect((await client.getPlaylistTracks('p/1')).map((t) => t.id)).toEqual(['1', '2']);
-    expect(fetchFn.mock.calls[0]![0]).toBe('https://api.spotify.com/v1/playlists/p%2F1/tracks?limit=100');
+    expect(fetchFn.mock.calls[0]![0]).toBe('https://api.spotify.com/v1/playlists/p%2F1/items?limit=50');
   });
 
   it('gets one playlist', async () => {

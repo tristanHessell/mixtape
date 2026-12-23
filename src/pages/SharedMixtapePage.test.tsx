@@ -45,6 +45,16 @@ describe('SharedMixtapePage', () => {
     expect(await screen.findByRole('link', { name: 'Edit this mixtape' })).toHaveAttribute('href', '/mixtapes/m1');
   });
 
+  it('shows each copy of a repeated song with its own note', async () => {
+    const [first] = makeMixtape().tracks;
+    const { container } = renderShared(
+      encodeShare(makeMixtape({ tracks: [first!, first!], notes: { t1: { text: 'opener' }, 't1-2': { text: 'reprise' } } })),
+    );
+    expect(screen.getByRole('listitem', { name: /Track 1/ })).toHaveTextContent('opener');
+    expect(screen.getByRole('listitem', { name: /Track 2/ })).toHaveTextContent('reprise');
+    await expectNoAxeViolations(container);
+  });
+
   it('explains a broken link', () => {
     renderShared('garbage');
     expect(screen.getByRole('alert')).toHaveTextContent('broken or incomplete');

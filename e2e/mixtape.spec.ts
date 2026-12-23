@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { mockSpotify, seedMixtape, shareHash, signIn } from './fixtures/spotify';
+import { mockSpotify, playlistsResponse, seedMixtape, shareHash, signIn } from './fixtures/spotify';
 
 async function expectAccessible(page: import('@playwright/test').Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
@@ -88,6 +88,18 @@ test.describe('making a mixtape', () => {
     await expect(friendPage.getByRole('textbox')).toHaveCount(0);
     await expect(friendPage.getByRole('link', { name: 'Edit this mixtape' })).toHaveCount(0);
     await friend.close();
+  });
+
+  test('hides playlists you only follow', async ({ page }) => {
+    const followed = { ...playlistsResponse.items[0], id: 'p9', name: 'Global Top 50', owner: { id: 'spotify' } };
+    await page.route('https://api.spotify.com/v1/me/playlists*', (route) =>
+      route.fulfill({ json: { ...playlistsResponse, items: [...playlistsResponse.items, followed] } }),
+    );
+    await page.goto('/new');
+    await expect(page.getByRole('button', { name: /Road trip 2019/ })).toBeVisible();
+    await expect(page.getByText(/^1 playlist you follow is hidden/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Global Top 50/ })).toHaveCount(0);
+    await expectAccessible(page);
   });
 
   test('edit page', async ({ page }) => {

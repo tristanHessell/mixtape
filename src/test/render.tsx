@@ -18,7 +18,7 @@ export function fakeServices(overrides: Partial<Services> = {}) {
     getAccessToken: vi.fn(async () => 'token'),
   } as unknown as SpotifyAuth;
   const spotify = {
-    getMyPlaylists: vi.fn(async () => playlists),
+    getMyPlaylists: vi.fn(async () => ({ playlists, followedCount: 0 })),
     getPlaylistTracks: vi.fn(async () => tracks),
     getPlaylist: vi.fn(async () => playlists[0]),
   } as unknown as SpotifyClient;
