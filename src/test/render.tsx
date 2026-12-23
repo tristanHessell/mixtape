@@ -8,6 +8,7 @@ import type { ShareClient } from '../lib/shareClient';
 import { toShared } from '../lib/share';
 import type { SpotifyAuth } from '../lib/spotify/auth';
 import type { SpotifyClient } from '../lib/spotify/api';
+import { fakeEmbed } from './embed';
 import { makeMixtape, playlists, tracks } from './fixtures';
 
 export const SHARE_ID = 'abcdefgh12345678';
@@ -37,6 +38,7 @@ export function fakeServices(overrides: Partial<Services> = {}) {
     auth,
     spotify,
     shares,
+    loadPlayer: vi.fn(async () => fakeEmbed().api),
     redirect: vi.fn(),
     ...overrides,
   } satisfies Services;
@@ -68,6 +70,7 @@ export function renderRoute(
 /** Fails with a readable list if axe finds WCAG A/AA violations. */
 export async function expectNoAxeViolations(container: Element) {
   const results = await axe.run(container, {
+    iframes: false, // jsdom doesn't run them; Playwright checks those pages
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'],
     rules: { region: { enabled: false }, 'color-contrast': { enabled: false } }, // checked in Playwright
   });

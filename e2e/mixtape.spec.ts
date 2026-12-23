@@ -195,6 +195,26 @@ test.describe('shared view', () => {
     await expect(page).toHaveScreenshot('shared-mixtape.png', { fullPage: true });
   });
 
+  test('songs play in the page, one after another', async ({ page }) => {
+    server.mixtapes.set(SHARE_ID, sharedMixtape);
+    await page.goto(`/s/${SHARE_ID}`);
+    await page.getByRole('button', { name: 'Play mixtape' }).click();
+    const player = page.getByRole('region', { name: 'Player' });
+    await expect(player).toContainText('1 of 4: Dancing in the Kitchen');
+    await expect(page.getByRole('button', { name: 'Pause Dancing in the Kitchen' })).toBeVisible();
+    await expect(player).toBeInViewport({ ratio: 1 });
+    await expectAccessible(page);
+    await expect(page).toHaveScreenshot('player.png');
+
+    await page.evaluate(() => (window as unknown as { finishSong: () => void }).finishSong());
+    await expect(page.getByRole('button', { name: 'Pause Highway Postcards' })).toBeVisible();
+    await page.getByRole('button', { name: 'Pause Highway Postcards' }).click();
+    await expect(page.getByRole('button', { name: 'Play Highway Postcards' })).toBeVisible();
+
+    await player.getByRole('button', { name: 'Close player' }).click();
+    await expect(player).toBeHidden();
+  });
+
   test('broken link', async ({ page }) => {
     await page.goto('/s/nope');
     await expect(page.getByRole('alert')).toContainText('may be incomplete');

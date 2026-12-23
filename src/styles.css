@@ -408,7 +408,7 @@ textarea.input {
   color: var(--ink-soft);
   font-size: 0.9rem;
 }
-.spotify-link {
+.play-button {
   min-width: 44px;
   padding: 0;
   color: var(--spotify);
@@ -514,4 +514,39 @@ textarea.input {
   height: 0.7rem;
   border-radius: 50%;
   border: 2px solid currentColor;
+}
+
+.player {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin-top: 1.5rem;
+  padding: 0.5rem 1rem 0.75rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+  box-shadow: 0 -4px 16px rgb(27 21 48 / 0.15);
+}
+.player-bar {
+  display: flex;
+  align-items: center;
+}
+.player-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.player-embed {
+  min-height: 80px;
+}
+.player-embed iframe {
+  display: block;
+}
+/* Keep focused controls clear of the player when tabbing. */
+html:has(.player) {
+  scroll-padding-bottom: 13rem;
 }

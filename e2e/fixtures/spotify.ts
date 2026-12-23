@@ -38,6 +38,34 @@ export const tracksResponse = {
   next: null,
 };
 
+/** A stand-in for Spotify's player. `window.finishSong()` ends the current song. */
+const EMBED_SCRIPT = `
+  window.onSpotifyIframeApiReady({
+    createController(slot, options, callback) {
+      const frame = document.createElement('iframe');
+      frame.width = options.width;
+      frame.height = options.height;
+      frame.style.border = '0';
+      frame.srcdoc = '<html lang="en"><body style="margin:0;background:#14833b">';
+      slot.replaceWith(frame);
+      const handlers = { ready: [], playback_update: [] };
+      let uri = options.uri, paused = true;
+      const send = (extra) => handlers.playback_update.forEach((f) =>
+        f({ data: { playingURI: uri, isPaused: paused, isBuffering: false, duration: 29713, position: 0, ...extra } }));
+      const ready = () => setTimeout(() => handlers.ready.forEach((f) => f()), 20);
+      window.finishSong = () => send({ isPaused: false, position: 29713 });
+      callback({
+        addListener: (name, f) => handlers[name].push(f),
+        loadUri: (next) => { uri = next; paused = true; ready(); },
+        play: () => { paused = false; send(); },
+        togglePlay: () => { paused = !paused; send({ position: 1500 }); },
+        destroy: () => frame.remove(),
+      });
+      ready();
+    },
+  });
+`;
+
 /** Fake every Spotify host the app talks to, so tests are offline and stable. */
 export async function mockSpotify(page: Page) {
   await page.route('https://i.scdn.co/image/*', (route) => {
@@ -47,6 +75,9 @@ export async function mockSpotify(page: Page) {
   await page.route('https://api.spotify.com/v1/me', (route) => route.fulfill({ json: { id: 'me' } }));
   await page.route('https://api.spotify.com/v1/me/playlists*', (route) => route.fulfill({ json: playlistsResponse }));
   await page.route('https://api.spotify.com/v1/playlists/*/items*', (route) => route.fulfill({ json: tracksResponse }));
+  await page.route('https://open.spotify.com/embed/iframe-api/v1', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: EMBED_SCRIPT }),
+  );
   await page.route('https://accounts.spotify.com/api/token', (route) =>
     route.fulfill({ json: { access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600 } }),
   );
