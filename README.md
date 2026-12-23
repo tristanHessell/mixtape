@@ -29,6 +29,8 @@ npm run dev                  # http://127.0.0.1:5173
 
 To set up Spotify, create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Add `http://127.0.0.1:5173/callback` and `https://<your-site>.netlify.app/callback` as redirect URIs. Apps in development mode only work for users you add to the allow-list.
 
+Spotify only gives out the songs of playlists you own or collaborate on, so playlists you just follow aren't offered. To use one, copy its songs into a playlist of your own.
+
 ## Scripts
 
 | Script | What it does |

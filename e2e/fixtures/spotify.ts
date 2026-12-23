@@ -11,7 +11,7 @@ const COVERS: Record<string, string> = { a: '#c2410c', b: '#2457d6', c: '#14833b
 const img = (key: string) => [{ url: `https://i.scdn.co/image/${key}` }];
 
 const track = (id: string, name: string, artists: string[], ms: number, coverKey: string) => ({
-  track: {
+  item: {
     id,
     name,
     type: 'track',
@@ -24,9 +24,9 @@ const track = (id: string, name: string, artists: string[], ms: number, coverKey
 
 export const playlistsResponse = {
   items: [
-    { id: 'p1', name: 'Road trip 2019', images: img('a'), external_urls: { spotify: 'https://open.spotify.com/playlist/p1' }, tracks: { total: 4 } },
-    { id: 'p2', name: 'Rainy Sundays', images: img('b'), external_urls: { spotify: 'https://open.spotify.com/playlist/p2' }, tracks: { total: 12 } },
-    { id: 'p3', name: 'Songs for Sam', images: null, external_urls: { spotify: 'https://open.spotify.com/playlist/p3' }, tracks: { total: 7 } },
+    { id: 'p1', name: 'Road trip 2019', images: img('a'), external_urls: { spotify: 'https://open.spotify.com/playlist/p1' }, owner: { id: 'me' }, collaborative: false, items: { total: 4 } },
+    { id: 'p2', name: 'Rainy Sundays', images: img('b'), external_urls: { spotify: 'https://open.spotify.com/playlist/p2' }, owner: { id: 'me' }, collaborative: false, items: { total: 12 } },
+    { id: 'p3', name: 'Songs for Sam', images: null, external_urls: { spotify: 'https://open.spotify.com/playlist/p3' }, owner: { id: 'me' }, collaborative: false, items: { total: 7 } },
   ],
   next: null,
 };
@@ -47,8 +47,9 @@ export async function mockSpotify(page: Page) {
     const key = route.request().url().split('/').pop() ?? 'a';
     return route.fulfill({ contentType: 'image/svg+xml', body: cover(COVERS[key] ?? '#999') });
   });
+  await page.route('https://api.spotify.com/v1/me', (route) => route.fulfill({ json: { id: 'me' } }));
   await page.route('https://api.spotify.com/v1/me/playlists*', (route) => route.fulfill({ json: playlistsResponse }));
-  await page.route('https://api.spotify.com/v1/playlists/*/tracks*', (route) => route.fulfill({ json: tracksResponse }));
+  await page.route('https://api.spotify.com/v1/playlists/*/items*', (route) => route.fulfill({ json: tracksResponse }));
   await page.route('https://accounts.spotify.com/api/token', (route) =>
     route.fulfill({ json: { access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600 } }),
   );
@@ -70,7 +71,7 @@ export const savedMixtape = {
   recipient: 'Sam',
   sender: 'Alex',
   playlist: { id: 'p1', name: 'Road trip 2019', spotifyUrl: 'https://open.spotify.com/playlist/p1', imageUrl: 'https://i.scdn.co/image/a' },
-  tracks: tracksResponse.items.map(({ track: t }) => ({
+  tracks: tracksResponse.items.map(({ item: t }) => ({
     id: t.id,
     name: t.name,
     artists: t.artists.map((a) => a.name),

@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { decodeShare } from '../lib/share';
 import { useServices } from '../lib/services';
+import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
 import { TrackHeader } from '../components/TrackHeader';
 
@@ -28,6 +29,7 @@ export function SharedMixtapePage() {
     );
   }
 
+  const keys = trackKeys(shared.tracks);
   const byline =
     shared.sender && shared.recipient
       ? t('shared.fromTo', { sender: shared.sender, recipient: shared.recipient })
@@ -65,8 +67,8 @@ export function SharedMixtapePage() {
       <h2 className="visually-hidden">{t('edit.tracks')}</h2>
       <ol className="track-list">
         {shared.tracks.map((track, index) => (
-          <li key={track.id} className="track" aria-labelledby={`track-${track.id}`}>
-            <TrackHeader track={track} position={index + 1} headingId={`track-${track.id}`} />
+          <li key={keys[index]} className="track" aria-labelledby={`track-${keys[index]}`}>
+            <TrackHeader track={track} position={index + 1} headingId={`track-${keys[index]}`} />
             {track.note ? (
               <blockquote className="note">{track.note}</blockquote>
             ) : (

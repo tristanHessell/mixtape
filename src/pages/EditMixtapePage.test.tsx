@@ -46,6 +46,21 @@ describe('EditMixtapePage', () => {
     expect(saved?.notes.t2).toEqual({ text: 'That drive.' });
   });
 
+  it('keeps separate notes for a song that appears twice', async () => {
+    const [first, second] = makeMixtape().tracks;
+    const { container, repository } = await setup(makeMixtape({ tracks: [first!, second!, first!] }));
+    const [opener, reprise] = screen.getAllByLabelText('Why Dancing in the Kitchen?');
+    expect(opener).toHaveValue('You sang this every morning.');
+    expect(reprise).toHaveValue('');
+    await userEvent.type(reprise!, 'Once more.');
+    expect(opener).toHaveValue('You sang this every morning.');
+    expect((await repository.get('m1'))?.notes).toEqual({
+      t1: { text: 'You sang this every morning.' },
+      't1-2': { text: 'Once more.' },
+    });
+    await expectNoAxeViolations(container);
+  });
+
   it('shows an alert when storage is full', async () => {
     const { repository } = await setup();
     vi.spyOn(repository, 'save').mockRejectedValue(new StorageQuotaError());

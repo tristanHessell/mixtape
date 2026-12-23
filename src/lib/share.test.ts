@@ -11,6 +11,14 @@ describe('share links', () => {
     expect(decoded?.tracks[1]?.note).toBe('');
   });
 
+  it('keeps a separate note for each copy of a repeated song', () => {
+    const [first, second] = makeMixtape().tracks;
+    const shared = toShared(
+      makeMixtape({ tracks: [first!, second!, first!], notes: { t1: { text: 'opener' }, 't1-2': { text: 'reprise' } } }),
+    );
+    expect(shared.tracks.map((t) => t.note)).toEqual(['opener', '', 'reprise']);
+  });
+
   it('leaves voice memos out and counts them', () => {
     const mixtape = makeMixtape({
       notes: { t1: { text: 'x', voiceMemo: 'data:audio/webm;base64,AAAA' }, t2: { text: '' } },
