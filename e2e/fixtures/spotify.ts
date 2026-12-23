@@ -1,7 +1,4 @@
 import type { Page } from '@playwright/test';
-import LZString from 'lz-string';
-
-const { compressToEncodedURIComponent } = LZString;
 
 const cover = (color: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="${color}"/><circle cx="150" cy="150" r="60" fill="#fff" opacity=".6"/></svg>`;
@@ -88,24 +85,13 @@ export const savedMixtape = {
   updatedAt: '2026-06-01T00:00:00.000Z',
 };
 
-export async function seedMixtape(page: Page, mixtape = savedMixtape) {
+type SeededMixtape = Omit<typeof savedMixtape, 'notes'> & {
+  notes: Record<string, { text: string; voiceMemo?: string }>;
+  share?: { id: string; stale: boolean };
+};
+
+export async function seedMixtape(page: Page, mixtape: SeededMixtape = savedMixtape) {
   await page.addInitScript((m) => {
     localStorage.setItem('mixtape:mixtapes:v1', JSON.stringify({ [m.id]: m }));
   }, mixtape);
-}
-
-export function shareHash(mixtape = savedMixtape) {
-  return compressToEncodedURIComponent(
-    JSON.stringify({
-      v: 1,
-      id: mixtape.id,
-      title: mixtape.title,
-      description: mixtape.description,
-      recipient: mixtape.recipient,
-      sender: mixtape.sender,
-      playlist: mixtape.playlist,
-      tracks: mixtape.tracks.map((t) => ({ ...t, note: (mixtape.notes as Record<string, { text: string }>)[t.id]?.text ?? '' })),
-      omittedVoiceMemos: 0,
-    }),
-  );
 }

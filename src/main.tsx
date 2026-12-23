@@ -9,6 +9,7 @@ import './i18n';
 import { App } from './App';
 import { ServicesProvider, type Services } from './lib/services';
 import { LocalStorageMixtapeRepository } from './lib/storage';
+import { ShareClient } from './lib/shareClient';
 import { SpotifyAuth, defaultAuthConfig } from './lib/spotify/auth';
 import { SpotifyClient } from './lib/spotify/api';
 
@@ -17,6 +18,7 @@ const services: Services = {
   repository: new LocalStorageMixtapeRepository(),
   auth,
   spotify: new SpotifyClient(() => auth.getAccessToken()),
+  shares: new ShareClient(() => auth.getAccessToken()),
   redirect: (url) => window.location.assign(url),
 };
 

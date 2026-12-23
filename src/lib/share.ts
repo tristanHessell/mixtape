@@ -1,93 +1,92 @@
-import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from 'lz-string';
 import { trackKeys } from './trackKeys';
 import type { Mixtape, Track } from './types';
 
-/**
- * Without a backend, a shared mixtape travels inside the link itself (in the
- * URL fragment, so it is never sent to a server). Voice memos are too large
- * for a URL and are left out; the link says how many were dropped.
- */
+/** The copy of a mixtape that friends see. The app and the server both use this shape. */
 export interface SharedMixtape {
-  v: 1;
-  id: string;
   title: string;
   description: string;
   recipient: string;
   sender: string;
   playlist: Mixtape['playlist'];
-  tracks: Array<Track & { note: string }>;
-  omittedVoiceMemos: number;
+  tracks: SharedTrack[];
 }
 
-export function toShared(mixtape: Mixtape): SharedMixtape {
+export interface SharedTrack extends Track {
+  note: string;
+  /** SHA-256 of the recording, which is also its name on the server. */
+  voiceMemo?: string;
+}
+
+export const SHARE_ID = /^[A-Za-z0-9]{16}$/;
+export const MEMO_HASH = /^[0-9a-f]{64}$/;
+
+export async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** `memoHashes` maps a track key to the hash of its voice memo. */
+export function toShared(mixtape: Mixtape, memoHashes: ReadonlyMap<string, string> = new Map()): SharedMixtape {
   const keys = trackKeys(mixtape.tracks);
   return {
-    v: 1,
-    id: mixtape.id,
     title: mixtape.title,
     description: mixtape.description,
     recipient: mixtape.recipient,
     sender: mixtape.sender,
     playlist: mixtape.playlist,
-    tracks: mixtape.tracks.map((track, index) => ({ ...track, note: mixtape.notes[keys[index]!]?.text ?? '' })),
-    omittedVoiceMemos: Object.values(mixtape.notes).filter((note) => note.voiceMemo).length,
+    tracks: mixtape.tracks.map((track, index) => {
+      const key = keys[index]!;
+      const voiceMemo = memoHashes.get(key);
+      return { ...track, note: mixtape.notes[key]?.text ?? '', ...(voiceMemo ? { voiceMemo } : {}) };
+    }),
   };
 }
 
-export function encodeShare(mixtape: Mixtape): string {
-  return compressToEncodedURIComponent(JSON.stringify(toShared(mixtape)));
-}
-
-export function buildShareUrl(mixtape: Mixtape, origin: string = window.location.origin): string {
-  return `${origin}/shared#${encodeShare(mixtape)}`;
+export function buildShareUrl(id: string, origin: string = window.location.origin): string {
+  return `${origin}/s/${id}`;
 }
 
 function isString(value: unknown): value is string {
   return typeof value === 'string';
 }
 
-function isSharedTrack(value: unknown): value is SharedMixtape['tracks'][number] {
-  if (!value || typeof value !== 'object') return false;
-  const t = value as Record<string, unknown>;
-  return (
-    isString(t.id) &&
-    isString(t.name) &&
-    Array.isArray(t.artists) &&
-    t.artists.every(isString) &&
-    isString(t.album) &&
-    typeof t.durationMs === 'number' &&
-    isString(t.spotifyUrl) &&
-    isString(t.note)
-  );
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
 }
 
-/** Returns undefined for anything that isn't a valid shared mixtape. */
-export function decodeShare(encoded: string): SharedMixtape | undefined {
-  if (!encoded) return undefined;
-  let data: unknown;
-  try {
-    const json = decompressFromEncodedURIComponent(encoded);
-    if (!json) return undefined;
-    data = JSON.parse(json);
-  } catch {
-    return undefined;
-  }
-  if (!data || typeof data !== 'object') return undefined;
-  const d = data as Record<string, unknown>;
-  const playlist = d.playlist as Record<string, unknown> | undefined;
-  const valid =
-    d.v === 1 &&
-    isString(d.id) &&
-    isString(d.title) &&
-    isString(d.description) &&
-    isString(d.recipient) &&
-    isString(d.sender) &&
-    typeof d.omittedVoiceMemos === 'number' &&
-    !!playlist &&
-    isString(playlist.id) &&
-    isString(playlist.name) &&
-    isString(playlist.spotifyUrl) &&
-    Array.isArray(d.tracks) &&
-    d.tracks.every(isSharedTrack);
-  return valid ? (data as SharedMixtape) : undefined;
+/** Links and images end up in a friend's browser, so only let safe addresses through. */
+function isSpotifyUrl(value: unknown): value is string {
+  return isString(value) && value.startsWith('https://open.spotify.com/');
+}
+
+function image(value: unknown): { imageUrl?: string } {
+  return isString(value) && value.startsWith('https://') ? { imageUrl: value } : {};
+}
+
+function parseTrack(value: unknown): SharedTrack | undefined {
+  if (!isRecord(value)) return undefined;
+  const { id, name, artists, album, durationMs, spotifyUrl, imageUrl, note, voiceMemo } = value;
+  if (!isString(id) || !isString(name) || !isString(album) || !isString(note)) return undefined;
+  if (!Array.isArray(artists) || !artists.every(isString)) return undefined;
+  if (typeof durationMs !== 'number' || !isSpotifyUrl(spotifyUrl)) return undefined;
+  if (voiceMemo !== undefined && !(isString(voiceMemo) && MEMO_HASH.test(voiceMemo))) return undefined;
+  return { id, name, artists, album, durationMs, spotifyUrl, note, ...image(imageUrl), ...(voiceMemo ? { voiceMemo } : {}) };
+}
+
+/** Checks untrusted data and keeps only known fields. Undefined if it isn't a shared mixtape. */
+export function parseShared(value: unknown): SharedMixtape | undefined {
+  if (!isRecord(value) || !isRecord(value.playlist) || !Array.isArray(value.tracks)) return undefined;
+  const { title, description, recipient, sender, playlist } = value;
+  if (!isString(title) || !isString(description) || !isString(recipient) || !isString(sender)) return undefined;
+  if (!isString(playlist.id) || !isString(playlist.name) || !isSpotifyUrl(playlist.spotifyUrl)) return undefined;
+  const tracks = value.tracks.map(parseTrack);
+  if (!tracks.every((t) => t !== undefined)) return undefined;
+  return {
+    title,
+    description,
+    recipient,
+    sender,
+    playlist: { id: playlist.id, name: playlist.name, spotifyUrl: playlist.spotifyUrl, ...image(playlist.imageUrl) },
+    tracks,
+  };
 }

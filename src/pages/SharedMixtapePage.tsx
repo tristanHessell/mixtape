@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { decodeShare } from '../lib/share';
+import type { SharedMixtape } from '../lib/share';
 import { useServices } from '../lib/services';
 import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
@@ -10,21 +10,46 @@ import { TrackHeader } from '../components/TrackHeader';
 /** The read-only view friends see. */
 export function SharedMixtapePage() {
   const { t } = useTranslation();
-  const { hash } = useLocation();
-  const { repository } = useServices();
-  const shared = useMemo(() => decodeShare(hash.replace(/^#/, '')), [hash]);
-  const [isOwner, setIsOwner] = useState(false);
-  useDocumentTitle(shared?.title ?? t('shared.title'));
+  const { id = '' } = useParams();
+  const { repository, shares } = useServices();
+  const [shared, setShared] = useState<SharedMixtape | 'loading' | 'missing' | 'error'>('loading');
+  const [ownId, setOwnId] = useState<string | undefined>();
+  const loaded = typeof shared === 'object';
+  useDocumentTitle(loaded ? shared.title || t('home.untitled') : t('shared.title'));
 
+  const load = useCallback(() => {
+    shares.get(id).then(
+      (found) => setShared(found ?? 'missing'),
+      () => setShared('error'),
+    );
+  }, [id, shares]);
+
+  useEffect(load, [load]);
   useEffect(() => {
-    if (shared) void repository.get(shared.id).then((m) => setIsOwner(!!m));
-  }, [shared, repository]);
+    void repository.list().then((mine) => setOwnId(mine.find((m) => m.share?.id === id)?.id));
+  }, [id, repository]);
 
-  if (!shared) {
+  if (!loaded) {
     return (
       <div className="page">
         <h1>{t('shared.title')}</h1>
-        <p role="alert">{t('shared.invalid')}</p>
+        {shared === 'loading' && <p role="status">{t('app.loading')}</p>}
+        {shared === 'missing' && <p role="alert">{t('shared.invalid')}</p>}
+        {shared === 'error' && (
+          <div role="alert" className="notice">
+            <p>{t('shared.loadError')}</p>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                setShared('loading');
+                load();
+              }}
+            >
+              {t('shared.retry')}
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -55,8 +80,8 @@ export function SharedMixtapePage() {
             <a className="button button-spotify" href={shared.playlist.spotifyUrl} target="_blank" rel="noreferrer">
               {t('spotify.listen')}
             </a>
-            {isOwner && (
-              <Link className="button button-secondary" to={`/mixtapes/${shared.id}`}>
+            {ownId && (
+              <Link className="button button-secondary" to={`/mixtapes/${ownId}`}>
                 {t('shared.editYours')}
               </Link>
             )}
@@ -72,7 +97,17 @@ export function SharedMixtapePage() {
             {track.note ? (
               <blockquote className="note">{track.note}</blockquote>
             ) : (
-              <p className="hint">{t('shared.noNote')}</p>
+              !track.voiceMemo && <p className="hint">{t('shared.noNote')}</p>
+            )}
+            {track.voiceMemo && (
+              // A personal memo has no caption file.
+              // eslint-disable-next-line jsx-a11y/media-has-caption
+              <audio
+                controls
+                preload="none"
+                src={shares.memoUrl(id, track.voiceMemo)}
+                aria-label={t('voice.memoFor', { name: track.name })}
+              />
             )}
           </li>
         ))}

@@ -27,6 +27,8 @@ export interface Mixtape {
   playlist: { id: string; name: string; spotifyUrl: string; imageUrl?: string };
   tracks: Track[];
   notes: Record<string, TrackNote>;
+  /** Set while it's shared. `stale` means it has changed since friends' copy was saved. */
+  share?: { id: string; stale: boolean };
   createdAt: string;
   updatedAt: string;
 }

@@ -7,17 +7,22 @@ Remember burning a friend a CD? Mixtape brings that back. Pick one of your Spoti
 - **Spotify sign-in** with the Authorization Code + PKCE flow. No client secret, so it runs entirely in the browser.
 - **Mixtapes from playlists**: a title, who it's for, who it's from, and liner notes.
 - **Per-track notes**: a written "why this song" and an optional voice memo recorded in the browser.
-- **Read-only sharing**: a link that opens a friend's view with no editing controls.
+- **Read-only sharing**: a short link that opens a friend's view, with notes and voice memos but no editing controls.
 - **Accessible**: semantic landmarks, a skip link, labelled controls, focus moved to the heading on navigation, visible focus, 44px targets, reduced-motion support, and axe checks in both unit and end-to-end tests.
 - **Ready to translate**: every string is in [`src/i18n/locales/en.json`](src/i18n/locales/en.json) (i18next), and dates, durations and lists go through `Intl`.
 
-## How it stores things (for now)
+## How it stores things
 
-There's no backend yet:
+- **Your mixtapes** are saved in your browser's `localStorage` through the `MixtapeRepository` interface ([`src/lib/storage.ts`](src/lib/storage.ts)). That's limited to about 5 MB, voice memos included. The app shows an error if it fills up.
+- **Shared copies** are saved online only when you choose **Create link**. The link is short (`/s/<id>`) and includes voice memos. It stays the same when you update the shared copy, and stops working when you stop sharing or delete the mixtape.
 
-- Mixtapes are saved in `localStorage` through the `MixtapeRepository` interface ([`src/lib/storage.ts`](src/lib/storage.ts)). A server-backed repository can replace `LocalStorageMixtapeRepository` without UI changes.
-- A share link carries the mixtape itself, compressed into the URL fragment (`/shared#…`), which browsers never send to a server. **Voice memos are left out of share links** because they're too big for a URL. The share dialog says how many were left out. This is the first thing a backend should fix.
-- Voice memos are stored as data URLs in `localStorage`, which is limited to about 5 MB. The app shows an error if storage fills up.
+### The share API
+
+A Netlify Function ([`netlify/functions/shares.ts`](netlify/functions/shares.ts)) stores shared copies in [Netlify Blobs](https://docs.netlify.com/build/data-and-storage/netlify-blobs/). The logic is in [`server/shares.ts`](server/shares.ts).
+
+- Anyone with the link can read it. Ids are random and pages are marked `noindex`, but there's no password.
+- Publishing, updating and removing need a Spotify access token. The server asks Spotify whose it is, stores that user id with the share, and lets only that user change it. The token isn't stored.
+- Voice memos can be up to 4 MB each, and requests are rate limited.
 
 ## Getting started
 
@@ -26,6 +31,8 @@ npm install
 cp .env.example .env.local   # then set VITE_SPOTIFY_CLIENT_ID
 npm run dev                  # http://127.0.0.1:5173
 ```
+
+The dev server also runs the share API, with its own local storage in `.netlify/`, so links made locally only work locally.
 
 To set up Spotify, create an app in the [Spotify developer dashboard](https://developer.spotify.com/dashboard). Add `http://127.0.0.1:5173/callback` and `https://<your-site>.netlify.app/callback` as redirect URIs. Apps in development mode only work for users you add to the allow-list.
 
@@ -49,7 +56,7 @@ Baselines live in `e2e/__screenshots__/{desktop,mobile}/`. Spotify is mocked wit
 
 ## Deploying to Netlify
 
-[`netlify.toml`](netlify.toml) sets up the build (`npm run build` → `dist`), a single-page-app fallback, and security headers. In Netlify, connect the repo and set the environment variable `VITE_SPOTIFY_CLIENT_ID`.
+[`netlify.toml`](netlify.toml) sets up the build (`npm run build` → `dist`), a single-page-app fallback, and security headers. In Netlify, connect the repo and set the environment variable `VITE_SPOTIFY_CLIENT_ID`. The share API and its storage need no extra setup.
 
 ## Project layout
 
@@ -57,9 +64,11 @@ Baselines live in `e2e/__screenshots__/{desktop,mobile}/`. Spotify is mocked wit
 src/
   components/   Layout, TrackHeader, VoiceMemo, ShareDialog
   pages/        Home, Callback, NewMixtape, EditMixtape, SharedMixtape, NotFound
-  lib/          types, storage, share links, Spotify auth + API client, hooks
+  lib/          types, storage, share client, Spotify auth + API client, hooks
   i18n/         i18next setup and locale files
   test/         test setup, fixtures, render helpers
+server/         share API logic and tests
+netlify/        the Netlify Function that serves it
 e2e/            Playwright specs, Spotify mocks, screenshot baselines
 ```
 

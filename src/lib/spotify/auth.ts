@@ -25,7 +25,10 @@ export interface AuthConfig {
 }
 
 export class SpotifyAuthError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly status?: number,
+  ) {
     super(message);
     this.name = 'SpotifyAuthError';
   }
@@ -64,6 +67,8 @@ interface TokenResponse {
 }
 
 export class SpotifyAuth {
+  private refreshing: Promise<string | undefined> | undefined;
+
   constructor(
     private readonly config: AuthConfig,
     private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
@@ -114,7 +119,10 @@ export class SpotifyAuth {
     });
   }
 
-  /** A valid access token, refreshed if needed; undefined when signed out. */
+  /**
+   * A valid access token, refreshed if needed; undefined when signed out.
+   * Throws if Spotify can't be reached to refresh it, which doesn't sign you out.
+   */
   async getAccessToken(): Promise<string | undefined> {
     const token = this.readToken();
     if (!token) return undefined;
@@ -123,10 +131,20 @@ export class SpotifyAuth {
       this.logout();
       return undefined;
     }
+    // Callers that arrive together share one refresh.
+    this.refreshing ??= this.refresh(token.refreshToken).finally(() => {
+      this.refreshing = undefined;
+    });
+    return this.refreshing;
+  }
+
+  private async refresh(refreshToken: string): Promise<string | undefined> {
     try {
-      const refreshed = await this.requestToken({ grant_type: 'refresh_token', refresh_token: token.refreshToken });
+      const refreshed = await this.requestToken({ grant_type: 'refresh_token', refresh_token: refreshToken });
       return refreshed.accessToken;
-    } catch {
+    } catch (error) {
+      const rejected = error instanceof SpotifyAuthError && (error.status === 400 || error.status === 401);
+      if (!rejected) throw error;
       this.logout();
       return undefined;
     }
@@ -157,7 +175,7 @@ export class SpotifyAuth {
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: this.config.clientId, ...body }),
     });
-    if (!response.ok) throw new SpotifyAuthError('token_request_failed');
+    if (!response.ok) throw new SpotifyAuthError('token_request_failed', response.status);
     const data = (await response.json()) as TokenResponse;
     const previous = this.readToken();
     const refreshToken = data.refresh_token ?? previous?.refreshToken;
