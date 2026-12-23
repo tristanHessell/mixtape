@@ -1,0 +1,101 @@
+{
+  "app": {
+    "name": "Mixtape",
+    "tagline": "Burn your friend a playlist, with liner notes.",
+    "skipToContent": "Skip to main content",
+    "nav": {
+      "home": "My mixtapes",
+      "new": "New mixtape",
+      "label": "Main"
+    },
+    "footer": "Mixtapes are saved in this browser only.",
+    "loading": "Loading…"
+  },
+  "spotify": {
+    "connect": "Connect Spotify",
+    "disconnect": "Disconnect Spotify",
+    "notConfigured": "Spotify isn't set up for this site yet. Set VITE_SPOTIFY_CLIENT_ID to enable it.",
+    "connecting": "Connecting to Spotify…",
+    "error": "We couldn't connect to Spotify. Please try again.",
+    "listen": "Listen on Spotify",
+    "listenTo": "Listen to {{name}} on Spotify"
+  },
+  "home": {
+    "title": "My mixtapes",
+    "intro": "Pick one of your Spotify playlists, say why each song made the cut, and send it to someone.",
+    "connectPrompt": "Connect your Spotify account to start making mixtapes.",
+    "empty": "You haven't made any mixtapes yet.",
+    "create": "Make a mixtape",
+    "trackCount_one": "{{count}} track",
+    "trackCount_other": "{{count}} tracks",
+    "forRecipient": "For {{name}}",
+    "untitled": "Untitled mixtape"
+  },
+  "new": {
+    "title": "Choose a playlist",
+    "intro": "Every mixtape starts from one of your Spotify playlists.",
+    "loadError": "We couldn't load your playlists.",
+    "retry": "Try again",
+    "empty": "You don't have any playlists on Spotify yet.",
+    "use": "Use playlist",
+    "creating": "Creating your mixtape…"
+  },
+  "edit": {
+    "title": "Edit mixtape",
+    "notFound": "We couldn't find that mixtape in this browser.",
+    "details": "About this mixtape",
+    "fieldTitle": "Title",
+    "fieldRecipient": "For",
+    "fieldSender": "From",
+    "fieldDescription": "Liner notes",
+    "fieldDescriptionHint": "Tell them what this mixtape is about.",
+    "tracks": "Tracks",
+    "whyLabel": "Why {{name}}?",
+    "whyHint": "Does it remind you of them? A moment you shared?",
+    "saved": "All changes saved",
+    "saving": "Saving…",
+    "saveError": "This browser's storage is full, so the last change wasn't saved. Try a shorter voice memo.",
+    "share": "Share",
+    "shareTitle": "Share this mixtape",
+    "shareIntro": "Anyone with this link can listen and read your notes, but only you can edit.",
+    "shareLink": "Share link",
+    "copy": "Copy link",
+    "copied": "Link copied",
+    "copyFailed": "Couldn't copy. Select the link and copy it yourself.",
+    "voiceOmitted_one": "{{count}} voice memo isn't included in the link yet.",
+    "voiceOmitted_other": "{{count}} voice memos aren't included in the link yet.",
+    "preview": "Preview as a friend",
+    "delete": "Delete mixtape",
+    "deleteConfirm": "Delete \"{{title}}\"? This can't be undone.",
+    "close": "Close"
+  },
+  "voice": {
+    "record": "Record a voice memo for {{name}}",
+    "stop": "Stop recording",
+    "recording": "Recording…",
+    "remove": "Remove voice memo for {{name}}",
+    "memoFor": "Voice memo for {{name}}",
+    "unsupported": "Voice memos aren't supported in this browser.",
+    "denied": "Microphone access was blocked.",
+    "recordShort": "Record a voice memo",
+    "removeShort": "Remove memo"
+  },
+  "shared": {
+    "title": "A mixtape",
+    "fromTo": "From {{sender}}, for {{recipient}}",
+    "from": "From {{sender}}",
+    "to": "For {{recipient}}",
+    "invalid": "This mixtape link is broken or incomplete.",
+    "readOnly": "You're viewing a shared mixtape.",
+    "editYours": "Edit this mixtape",
+    "noNote": "No note for this one. Just listen."
+  },
+  "track": {
+    "by": "by {{artists}}",
+    "position": "Track {{position}}"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "back": "Back to my mixtapes"
+  }
+}
