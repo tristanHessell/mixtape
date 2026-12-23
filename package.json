@@ -1,0 +1,30 @@
+{
+  "name": "mixtape",
+  "version": "1.0.0",
+  "description": "Make a friend a mixtape: a Spotify playlist with personal notes and voice memos for every track.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"No tests yet\"",
+    "prepare": "husky",
+    "build": "tsc"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tristanHessell/mixtape.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/tristanHessell/mixtape/issues"
+  },
+  "homepage": "https://github.com/tristanHessell/mixtape#readme",
+  "private": "true",
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "husky": "^9.1.7",
+    "typescript": "^7.1.2"
+  }
+}
