@@ -8,6 +8,7 @@ Remember burning a friend a CD? Mixtape brings that back. Pick one of your Spoti
 - **Mixtapes from playlists**: a title, who it's for, who it's from, and liner notes.
 - **Per-track notes**: a written "why this song".
 - **Voice memos** (hidden for now): recorded in the browser and included in share links. Set `VITE_VOICE_MEMOS=true` and rebuild to turn them on. While they're off, memos already recorded stay in the browser and aren't shared.
+- **Songs play in the page**, using [Spotify's embedded player](https://developer.spotify.com/documentation/embeds). Listeners logged in to Spotify in the same browser hear full songs; everyone else hears clips of about 30 seconds. The player loads only when someone presses play.
 - **Read-only sharing**: a short link that opens a friend's view, with your notes but no editing controls.
 - **Accessible**: semantic landmarks, a skip link, labelled controls, focus moved to the heading on navigation, visible focus, 44px targets, reduced-motion support, and axe checks in both unit and end-to-end tests.
 - **Ready to translate**: every string is in [`src/i18n/locales/en.json`](src/i18n/locales/en.json) (i18next), and dates, durations and lists go through `Intl`.
@@ -63,7 +64,7 @@ Baselines live in `e2e/__screenshots__/{desktop,mobile}/`. Spotify is mocked wit
 
 ```
 src/
-  components/   Layout, TrackHeader, VoiceMemo, ShareDialog
+  components/   Layout, TrackHeader, Player, VoiceMemo, ShareDialog
   pages/        Home, Callback, NewMixtape, EditMixtape, SharedMixtape, NotFound
   lib/          types, storage, share client, Spotify auth + API client, hooks
   i18n/         i18next setup and locale files
