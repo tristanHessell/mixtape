@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EditMixtapePage } from './EditMixtapePage';
 import { SHARE_ID, expectNoAxeViolations, fakeServices, renderRoute } from '../test/render';
@@ -25,7 +25,7 @@ describe('EditMixtapePage', () => {
     expect(screen.getByLabelText('Why Highway Postcards?')).toHaveValue('');
     expect(screen.getByText(/by Juniper and Rowan Vale/)).toBeInTheDocument();
     expect(screen.getByText('4:03')).toBeInTheDocument();
-    expect(document.title).toBe('For the long drive · Mixtape');
+    await waitFor(() => expect(document.title).toBe('For the long drive · Mixtape'));
     await expectNoAxeViolations(container);
   });
 
@@ -59,6 +59,14 @@ describe('EditMixtapePage', () => {
       't1-2': { text: 'Once more.' },
     });
     await expectNoAxeViolations(container);
+  });
+
+  it('plays a song while you write about it', async () => {
+    await setup();
+    await userEvent.click(screen.getByRole('button', { name: 'Play Highway Postcards' }));
+    expect(await screen.findByRole('button', { name: 'Pause Highway Postcards' })).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Why Highway Postcards?'), 'Yes');
+    expect(screen.getByRole('button', { name: 'Pause Highway Postcards' })).toBeInTheDocument();
   });
 
   it('shows an alert when storage is full', async () => {

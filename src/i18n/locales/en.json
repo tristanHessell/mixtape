@@ -17,8 +17,8 @@
     "notConfigured": "Spotify isn't set up for this site yet. Set VITE_SPOTIFY_CLIENT_ID to enable it.",
     "connecting": "Connecting to Spotify…",
     "error": "We couldn't connect to Spotify. Please try again.",
-    "listen": "Listen on Spotify",
-    "listenTo": "Listen to {{name}} on Spotify"
+    "listenTo": "Listen to {{name}} on Spotify",
+    "open": "Open in Spotify"
   },
   "home": {
     "title": "My mixtapes",
@@ -117,5 +117,19 @@
   "notFound": {
     "title": "Page not found",
     "back": "Back to my mixtapes"
+  },
+  "player": {
+    "label": "Player",
+    "frame": "Spotify player",
+    "playAll": "Play mixtape",
+    "play": "Play {{name}}",
+    "pause": "Pause {{name}}",
+    "nowPlaying": "{{position}} of {{count}}: {{name}}",
+    "previous": "Previous song",
+    "next": "Next song",
+    "close": "Close player",
+    "needsPress": "Your browser stopped the song from starting by itself. Press play in the Spotify player above.",
+    "previewHint": "Only hearing a short clip? Log in to Spotify in this browser to hear full songs.",
+    "error": "We couldn't load the Spotify player here."
   }
 }

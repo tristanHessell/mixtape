@@ -6,6 +6,7 @@ import type { Mixtape, TrackNote } from '../lib/types';
 import { voiceMemosEnabled } from '../lib/features';
 import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { Player, usePlayback } from '../components/Player';
 import { TrackHeader } from '../components/TrackHeader';
 import { VoiceMemo } from '../components/VoiceMemo';
 import { ShareDialog } from '../components/ShareDialog';
@@ -19,6 +20,8 @@ export function EditMixtapePage() {
   const navigate = useNavigate();
   const [mixtape, setMixtape] = useState<Mixtape | null | undefined>();
   const [saveState, setSaveState] = useState<SaveState>('saved');
+  const player = usePlayback();
+  const { playback } = player;
   const [sharing, setSharing] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   useDocumentTitle(mixtape ? mixtape.title || t('home.untitled') : t('edit.title'));
@@ -156,7 +159,13 @@ export function EditMixtapePage() {
             const noteId = `note-${key}`;
             return (
               <li key={key} className="track" aria-labelledby={`track-${key}`}>
-                <TrackHeader track={track} position={index + 1} headingId={`track-${key}`} />
+                <TrackHeader
+                  track={track}
+                  position={index + 1}
+                  headingId={`track-${key}`}
+                  playing={playback.index === index && playback.playing}
+                  onToggle={() => player.toggle(index)}
+                />
                 <div className="field">
                   <label htmlFor={noteId}>{t('edit.whyLabel', { name: track.name })}</label>
                   <textarea
@@ -194,6 +203,8 @@ export function EditMixtapePage() {
           {t('edit.delete')}
         </button>
       </div>
+
+      <Player tracks={mixtape.tracks} state={player} />
 
       <ShareDialog
         mixtape={mixtape}

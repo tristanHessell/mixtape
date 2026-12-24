@@ -12,6 +12,7 @@ import { LocalStorageMixtapeRepository } from './lib/storage';
 import { voiceMemosEnabled } from './lib/features';
 import { ShareClient } from './lib/shareClient';
 import { SpotifyAuth, defaultAuthConfig } from './lib/spotify/auth';
+import { loadEmbedApi } from './lib/spotify/embed';
 import { SpotifyClient } from './lib/spotify/api';
 
 const auth = new SpotifyAuth(defaultAuthConfig());
@@ -20,6 +21,7 @@ const services: Services = {
   auth,
   spotify: new SpotifyClient(() => auth.getAccessToken()),
   shares: new ShareClient(() => auth.getAccessToken(), undefined, { voiceMemos: voiceMemosEnabled() }),
+  loadPlayer: loadEmbedApi,
   redirect: (url) => window.location.assign(url),
 };
 

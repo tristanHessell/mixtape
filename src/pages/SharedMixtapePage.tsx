@@ -5,6 +5,7 @@ import type { SharedMixtape } from '../lib/share';
 import { useServices } from '../lib/services';
 import { trackKeys } from '../lib/trackKeys';
 import { useDocumentTitle } from '../lib/useDocumentTitle';
+import { Player, usePlayback } from '../components/Player';
 import { TrackHeader } from '../components/TrackHeader';
 
 /** The read-only view friends see. */
@@ -14,6 +15,8 @@ export function SharedMixtapePage() {
   const { repository, shares } = useServices();
   const [shared, setShared] = useState<SharedMixtape | 'loading' | 'missing' | 'error'>('loading');
   const [ownId, setOwnId] = useState<string | undefined>();
+  const player = usePlayback();
+  const { playback } = player;
   const loaded = typeof shared === 'object';
   useDocumentTitle(loaded ? shared.title || t('home.untitled') : t('shared.title'));
 
@@ -77,8 +80,13 @@ export function SharedMixtapePage() {
           <h1 id="shared-title">{shared.title || t('home.untitled')}</h1>
           {byline && <p className="byline">{byline}</p>}
           <div className="toolbar">
-            <a className="button button-spotify" href={shared.playlist.spotifyUrl} target="_blank" rel="noreferrer">
-              {t('spotify.listen')}
+            {shared.tracks.length > 0 && (
+              <button type="button" className="button" onClick={player.playAll}>
+                {t('player.playAll')}
+              </button>
+            )}
+            <a className="button button-ghost" href={shared.playlist.spotifyUrl} target="_blank" rel="noreferrer">
+              {t('spotify.open')}
             </a>
             {ownId && (
               <Link className="button button-secondary" to={`/mixtapes/${ownId}`}>
@@ -93,7 +101,13 @@ export function SharedMixtapePage() {
       <ol className="track-list">
         {shared.tracks.map((track, index) => (
           <li key={keys[index]} className="track" aria-labelledby={`track-${keys[index]}`}>
-            <TrackHeader track={track} position={index + 1} headingId={`track-${keys[index]}`} />
+            <TrackHeader
+              track={track}
+              position={index + 1}
+              headingId={`track-${keys[index]}`}
+              playing={playback.index === index && playback.playing}
+              onToggle={() => player.toggle(index)}
+            />
             {track.note ? (
               <blockquote className="note">{track.note}</blockquote>
             ) : (
@@ -112,6 +126,7 @@ export function SharedMixtapePage() {
           </li>
         ))}
       </ol>
+      <Player tracks={shared.tracks} state={player} />
     </article>
   );
 }

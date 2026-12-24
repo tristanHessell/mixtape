@@ -23,11 +23,27 @@ describe('SharedMixtapePage', () => {
     expect(screen.getByText('Songs from that summer.')).toBeInTheDocument();
     expect(screen.getByText('You sang this every morning.')).toBeInTheDocument();
     expect(screen.getByText('No note for this one. Just listen.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Listen on Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/playlist/p1');
-    expect(screen.getByRole('link', { name: 'Listen to Highway Postcards on Spotify' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in Spotify' })).toHaveAttribute('href', 'https://open.spotify.com/playlist/p1');
+    expect(screen.getByRole('button', { name: 'Play Highway Postcards' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit this mixtape' })).not.toBeInTheDocument();
     await expectNoAxeViolations(container);
+  });
+
+  it('plays the mixtape in the page', async () => {
+    const { container, services } = renderShared();
+    const playAll = await screen.findByRole('button', { name: 'Play mixtape' });
+    expect(services.loadPlayer).not.toHaveBeenCalled();
+    await userEvent.click(playAll);
+    expect(await screen.findByRole('button', { name: 'Pause Dancing in the Kitchen' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Player' })).toHaveTextContent('1 of 2: Dancing in the Kitchen');
+    await expectNoAxeViolations(container);
+  });
+
+  it('has nothing to play when there are no songs', async () => {
+    renderShared(toShared(makeMixtape({ tracks: [] })));
+    await screen.findByRole('heading', { level: 1, name: 'For the long drive' });
+    expect(screen.queryByRole('button', { name: 'Play mixtape' })).not.toBeInTheDocument();
   });
 
   it('plays voice memos', async () => {
