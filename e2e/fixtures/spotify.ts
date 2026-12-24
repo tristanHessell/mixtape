@@ -38,6 +38,9 @@ export const tracksResponse = {
   next: null,
 };
 
+const SCOPES =
+  'playlist-read-private playlist-read-collaborative streaming user-read-email user-read-private user-modify-playback-state';
+
 /** A stand-in for Spotify's player. `window.finishSong()` ends the current song. */
 const EMBED_SCRIPT = `
   window.onSpotifyIframeApiReady({
@@ -66,6 +69,27 @@ const EMBED_SCRIPT = `
   });
 `;
 
+/** A stand-in for the Web Playback SDK. `window.sdk` plays, ends a song, or reports a problem. */
+const SDK_SCRIPT = `
+  window.Spotify = { Player: class {
+    constructor() { this.on = {}; window.sdk = this; }
+    addListener(name, f) { this.on[name] = f; }
+    async connect() { setTimeout(() => this.on.ready({ device_id: 'd1' }), 20); return true; }
+    disconnect() {}
+    async activateElement() {}
+    async pause() {}
+    async togglePlay() { this.send(!this.paused, 1500); }
+    send(paused, position, previous = []) {
+      this.paused = paused;
+      this.on.player_state_changed({ paused, position, duration: 187000,
+        track_window: { current_track: { uri: this.uri, id: this.uri }, previous_tracks: previous } });
+    }
+    play(uri) { this.uri = uri; this.send(false, 0); }
+    finish() { this.send(true, 0, [{ uri: this.uri, id: this.uri }]); }
+  } };
+  window.onSpotifyWebPlaybackSDKReady();
+`;
+
 /** Fake every Spotify host the app talks to, so tests are offline and stable. */
 export async function mockSpotify(page: Page) {
   await page.route('https://i.scdn.co/image/*', (route) => {
@@ -78,8 +102,16 @@ export async function mockSpotify(page: Page) {
   await page.route('https://open.spotify.com/embed/iframe-api/v1', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: EMBED_SCRIPT }),
   );
+  await page.route('https://sdk.scdn.co/spotify-player.js', (route) =>
+    route.fulfill({ contentType: 'text/javascript', body: SDK_SCRIPT }),
+  );
+  await page.route('https://api.spotify.com/v1/me/player/play?device_id=d1', async (route) => {
+    const { uris } = route.request().postDataJSON() as { uris: [string] };
+    await route.fulfill({ status: 204 });
+    await page.evaluate((uri) => (window as unknown as { sdk: { play: (uri: string) => void } }).sdk.play(uri), uris[0]);
+  });
   await page.route('https://accounts.spotify.com/api/token', (route) =>
-    route.fulfill({ json: { access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600 } }),
+    route.fulfill({ json: { access_token: 'e2e-access', refresh_token: 'e2e-refresh', expires_in: 3600, scope: SCOPES } }),
   );
 }
 

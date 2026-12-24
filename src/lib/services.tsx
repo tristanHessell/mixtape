@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { MixtapeRepository } from './storage';
-import type { EmbedApi } from './spotify/embed';
+import type { LoadPlayer } from './spotify/player';
 import type { ShareClient } from './shareClient';
 import type { SpotifyAuth } from './spotify/auth';
 import type { SpotifyClient } from './spotify/api';
@@ -11,7 +11,7 @@ export interface Services {
   spotify: SpotifyClient;
   shares: ShareClient;
   /** Loads Spotify's player, on first use. */
-  loadPlayer: () => Promise<EmbedApi>;
+  loadPlayer: LoadPlayer;
   /** Indirection so tests don't navigate away. */
   redirect: (url: string) => void;
 }

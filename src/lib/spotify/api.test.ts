@@ -41,6 +41,22 @@ describe('mapping', () => {
   });
 });
 
+describe('startSong', () => {
+  it('asks Spotify to play the song on the device', async () => {
+    const fetchFn = vi.fn(async () => new Response(null, { status: 204 }));
+    await new SpotifyClient(async () => 'tok', fetchFn).startSong('d 1', 'spotify:track:a');
+    const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('https://api.spotify.com/v1/me/player/play?device_id=d%201');
+    expect(init).toMatchObject({ method: 'PUT', body: '{"uris":["spotify:track:a"]}' });
+  });
+
+  it('fails when refused or signed out', async () => {
+    const refused = vi.fn(async () => new Response(null, { status: 403 }));
+    await expect(new SpotifyClient(async () => 'tok', refused).startSong('d', 'u')).rejects.toMatchObject({ status: 403 });
+    await expect(new SpotifyClient(async () => undefined, refused).startSong('d', 'u')).rejects.toMatchObject({ status: 401 });
+  });
+});
+
 describe('SpotifyClient', () => {
   /** Answers each API path (without the base URL) with a canned body. */
   const fakeApi = (bodies: Record<string, unknown>) =>

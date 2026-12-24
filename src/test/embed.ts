@@ -3,11 +3,12 @@ import type { EmbedApi, EmbedController, PlaybackUpdate } from '../lib/spotify/e
 const DURATION = 29_713;
 
 /** Behaves like Spotify's player did when tested for real in December 2026. */
-export function fakeEmbed({ autoplay = true } = {}) {
+export function fakeEmbed({ autoplay = true, full = false } = {}) {
   let uri = '';
   let paused = true;
   let element: HTMLElement | undefined;
   const ready: Array<() => void> = [];
+  const failed: Array<() => void> = [];
   const update: Array<(event: { data: PlaybackUpdate }) => void> = [];
   const send = (data: Partial<PlaybackUpdate> = {}) =>
     update.forEach((f) =>
@@ -34,12 +35,16 @@ export function fakeEmbed({ autoplay = true } = {}) {
       send({ position: 1500 });
     }),
     destroy: vi.fn(() => element?.remove()),
-    addListener: (event: string, handler: never) => (event === 'ready' ? ready : update).push(handler),
+    addListener: (event: string, handler: never) => (event === 'ready' ? ready : event === 'failed' ? failed : update).push(handler),
   } as unknown as EmbedController;
   const api: EmbedApi = {
+    full,
     createController: vi.fn((slot, options, callback) => {
-      element = document.createElement('iframe');
-      slot.replaceWith(element);
+      if (full) slot.remove();
+      else {
+        element = document.createElement('iframe');
+        slot.replaceWith(element);
+      }
       callback(controller);
       load(options.uri);
     }),
@@ -47,6 +52,8 @@ export function fakeEmbed({ autoplay = true } = {}) {
   return {
     api,
     controller,
+    /** The full-song player gives up. */
+    fail: () => failed.forEach((f) => f()),
     /** Every URI loaded so far. */
     loaded,
     send,

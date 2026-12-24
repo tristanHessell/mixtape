@@ -9,15 +9,20 @@ export function CallbackPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
+  const [returnTo, setReturnTo] = useState<string | undefined>();
   const started = useRef(false);
 
   useEffect(() => {
     // The code is single-use; guard against StrictMode's double effect.
     if (started.current) return;
     started.current = true;
+    const path = auth.takeReturnPath();
     auth.completeLogin(location.search).then(
-      () => navigate('/new', { replace: true }),
-      () => setFailed(true),
+      () => navigate(path ?? '/new', { replace: true }),
+      () => {
+        setReturnTo(path);
+        setFailed(true);
+      },
     );
   }, [auth, location.search, navigate]);
 
@@ -27,7 +32,7 @@ export function CallbackPage() {
       {failed ? (
         <div role="alert">
           <p>{t('spotify.error')}</p>
-          <Link to="/">{t('notFound.back')}</Link>
+          <Link to={returnTo ?? '/'}>{t(returnTo ? 'spotify.goBack' : 'notFound.back')}</Link>
         </div>
       ) : (
         <p role="status">{t('spotify.connecting')}</p>

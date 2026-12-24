@@ -2,7 +2,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useServices } from '../lib/services';
 
-export function ConnectSpotify() {
+interface Props {
+  label?: string;
+  /** The page to come back to. Without it, signing in leads to the playlist picker. */
+  returnTo?: string;
+}
+
+export function ConnectSpotify({ label, returnTo }: Props) {
   const { t } = useTranslation();
   const { auth, redirect } = useServices();
   const [busy, setBusy] = useState(false);
@@ -16,10 +22,10 @@ export function ConnectSpotify() {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        redirect(await auth.beginLogin());
+        redirect(await auth.beginLogin(returnTo));
       }}
     >
-      {busy ? t('spotify.connecting') : t('spotify.connect')}
+      {busy ? t('spotify.connecting') : (label ?? t('spotify.connect'))}
     </button>
   );
 }

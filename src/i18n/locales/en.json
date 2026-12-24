@@ -18,7 +18,8 @@
     "connecting": "Connecting to Spotify…",
     "error": "We couldn't connect to Spotify. Please try again.",
     "listenTo": "Listen to {{name}} on Spotify",
-    "open": "Open in Spotify"
+    "open": "Open in Spotify",
+    "goBack": "Back to the mixtape"
   },
   "home": {
     "title": "My mixtapes",
@@ -129,6 +130,12 @@
     "next": "Next song",
     "close": "Close player",
     "needsPress": "Your browser stopped the song from starting by itself. Press play in the Spotify player above.",
+    "needsPressFull": "Your browser stopped the song from starting by itself. Press play above.",
+    "resume": "Play",
+    "hold": "Pause",
+    "fullSongs": "Sign in for full songs",
+    "fullSongsHint": "Needs Spotify Premium.",
+    "fullFailed": "We couldn't play full songs with your Spotify account, so this is Spotify's own player. Full songs here need Premium, and an account that's been added to this app.",
     "previewHint": "Only hearing a short clip? Log in to Spotify in this browser to hear full songs.",
     "error": "We couldn't load the Spotify player here."
   }

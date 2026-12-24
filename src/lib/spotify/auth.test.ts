@@ -1,4 +1,4 @@
-import { SpotifyAuth, SpotifyAuthError, TOKEN_URL, codeChallenge, defaultAuthConfig, randomString } from './auth';
+import { SCOPES, SpotifyAuth, SpotifyAuthError, TOKEN_URL, codeChallenge, defaultAuthConfig, randomString } from './auth';
 
 const config = { clientId: 'client-123', redirectUri: 'http://localhost/callback' };
 
@@ -65,6 +65,31 @@ describe('SpotifyAuth', () => {
     const body = init.body as URLSearchParams;
     expect(body.get('grant_type')).toBe('authorization_code');
     expect(body.get('code_verifier')).toHaveLength(64);
+  });
+
+  it('knows whether full songs were allowed, and remembers after a refresh', async () => {
+    const answer = { access_token: 'AT', refresh_token: 'RT', expires_in: 0 };
+    const fetchFn = vi.fn(async () => tokenResponse(answer));
+    const { auth } = makeAuth(fetchFn);
+    expect(auth.canStream()).toBe(false);
+    await auth.completeLogin(`?code=abc&state=${await loginUrlState(auth)}`);
+    expect(auth.canStream()).toBe(false);
+    fetchFn.mockResolvedValueOnce(tokenResponse({ ...answer, scope: SCOPES.join(' ') }));
+    await auth.completeLogin(`?code=abc&state=${await loginUrlState(auth)}`);
+    expect(auth.canStream()).toBe(true);
+    await auth.getAccessToken();
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+    expect(auth.canStream()).toBe(true);
+  });
+
+  it('remembers the page to return to, once', async () => {
+    const { auth } = makeAuth();
+    await auth.beginLogin('/s/abc');
+    expect(auth.takeReturnPath()).toBe('/s/abc');
+    expect(auth.takeReturnPath()).toBeUndefined();
+    await auth.beginLogin('/s/abc');
+    await auth.beginLogin();
+    expect(auth.takeReturnPath()).toBeUndefined();
   });
 
   it('rejects an error, a missing code, and a state mismatch', async () => {
