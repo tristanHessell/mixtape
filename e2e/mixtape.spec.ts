@@ -215,6 +215,38 @@ test.describe('shared view', () => {
     await expect(player).toBeHidden();
   });
 
+  test('a friend signs in for full songs, and falls back to clips without Premium', async ({ page }) => {
+    type WithSdk = { sdk: { finish: () => void; on: { account_error: () => void } } };
+    server.mixtapes.set(SHARE_ID, sharedMixtape);
+    // Approve straight away, as Spotify would after the listener agrees.
+    await page.route('https://accounts.spotify.com/authorize?*', (route) => {
+      const asked = new URL(route.request().url()).searchParams;
+      return route.fulfill({
+        status: 302,
+        headers: { location: `${asked.get('redirect_uri')}?code=abc&state=${asked.get('state')}` },
+      });
+    });
+    await page.goto(`/s/${SHARE_ID}`);
+    await page.getByRole('button', { name: 'Play mixtape' }).click();
+    const player = page.getByRole('region', { name: 'Player' });
+    await player.getByRole('button', { name: 'Sign in for full songs' }).click();
+    await expect(page).toHaveURL(new RegExp(`/s/${SHARE_ID}$`));
+
+    await page.getByRole('button', { name: 'Play mixtape' }).click();
+    await expect(player.getByRole('button', { name: 'Pause' })).toBeVisible();
+    await expect(player.locator('iframe')).toHaveCount(0);
+    await expectAccessible(page);
+    await expect(page).toHaveScreenshot('player-full-songs.png');
+
+    await page.evaluate(() => (window as unknown as WithSdk).sdk.finish());
+    await expect(page.getByRole('button', { name: 'Pause Highway Postcards' })).toBeVisible();
+
+    await page.evaluate(() => (window as unknown as WithSdk).sdk.on.account_error());
+    await expect(player).toContainText("couldn't play full songs");
+    await expect(player.locator('iframe')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pause Highway Postcards' })).toBeVisible();
+  });
+
   test('broken link', async ({ page }) => {
     await page.goto('/s/nope');
     await expect(page.getByRole('alert')).toContainText('may be incomplete');

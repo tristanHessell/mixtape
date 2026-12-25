@@ -546,7 +546,14 @@ textarea.input {
 .player-embed iframe {
   display: block;
 }
+.player-sign-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.5rem;
+}
 /* Keep focused controls clear of the player when tabbing. */
 html:has(.player) {
-  scroll-padding-bottom: 13rem;
+  scroll-padding-bottom: 18rem;
 }

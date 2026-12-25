@@ -1,8 +1,10 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { useServices } from '../lib/services';
 import type { EmbedController, PlaybackUpdate } from '../lib/spotify/embed';
 import type { Track } from '../lib/types';
+import { ConnectSpotify } from '../pages/ConnectSpotify';
 
 const GIVE_UP_MS = 15_000;
 const NEEDS_PRESS_MS = 4_000;
@@ -52,7 +54,8 @@ export function Player({ tracks, state }: Props) {
 
 function OpenPlayer({ tracks, state, index, track }: Props & { index: number; track: Track }) {
   const { t } = useTranslation();
-  const { loadPlayer } = useServices();
+  const { auth, loadPlayer } = useServices();
+  const { pathname } = useLocation();
   const { playback, setPlayback, controller } = state;
   const hostRef = useRef<HTMLDivElement>(null);
   const loadedIndex = useRef(index);
@@ -62,6 +65,10 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   /** The browser wouldn't let the song start until the listener presses play in Spotify's player. */
   const [needsPress, setNeedsPress] = useState(false);
+  /** Playing full songs, through a player with no controls of its own. */
+  const [full, setFull] = useState(false);
+  /** Full songs didn't work, so use Spotify's embedded player. */
+  const [fullFailed, setFullFailed] = useState(false);
 
   const goTo = (next: number) => setPlayback({ index: next, playing: false });
   const close = () => setPlayback({ index: undefined, playing: false });
@@ -91,6 +98,17 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
     else setPlayback((p) => (p.index === index && p.playing === playing ? p : { index, playing }));
   });
 
+  const onFullFailed = useEffectEvent(() => {
+    loadedIndex.current = index;
+    switching.current = true;
+    position.current = 0;
+    setPlayback({ index, playing: false });
+    setNeedsPress(false);
+    setFull(false);
+    setStatus('loading');
+    setFullFailed(true);
+  });
+
   const firstUri = useEffectEvent(() => uriOf(track));
 
   // Spotify doesn't name its iframe, which screen readers need.
@@ -105,15 +123,17 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
     const slot = document.createElement('div');
     host.append(slot);
     const timer = setTimeout(() => setStatus((s) => (s === 'loading' ? 'error' : s)), GIVE_UP_MS);
-    loadPlayer().then(
+    loadPlayer({ clipsOnly: fullFailed }).then(
       (api) => {
         if (cancelled) return;
+        setFull(!!api.full);
         api.createController(slot, { uri: firstUri(), width: '100%', height: 80 }, (created) => {
           if (cancelled) return created.destroy();
           controller.current = created;
           nameFrame(host.querySelector('iframe'));
           created.addListener('ready', () => onReady());
           created.addListener('playback_update', (event) => onUpdate(event.data));
+          if (api.full) created.addListener('failed', () => onFullFailed());
         });
       },
       () => !cancelled && setStatus('error'),
@@ -125,7 +145,7 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
       controller.current = null;
       host.replaceChildren();
     };
-  }, [loadPlayer, controller]);
+  }, [loadPlayer, controller, fullFailed]);
 
   useEffect(() => {
     if (status !== 'ready' || loadedIndex.current === index) return;
@@ -159,6 +179,17 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
         >
           <span aria-hidden="true">◀◀</span>
         </button>
+        {full && (
+          <button
+            type="button"
+            className="button button-ghost"
+            aria-label={t(playback.playing ? 'player.hold' : 'player.resume')}
+            disabled={status !== 'ready'}
+            onClick={() => controller.current?.togglePlay()}
+          >
+            <span aria-hidden="true">{playback.playing ? '❚❚' : '▶'}</span>
+          </button>
+        )}
         <button
           type="button"
           className="button button-ghost"
@@ -172,7 +203,7 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
           <span aria-hidden="true">✕</span>
         </button>
       </div>
-      <div ref={hostRef} className="player-embed" hidden={status === 'error'} />
+      <div ref={hostRef} className="player-embed" hidden={full || status === 'error'} />
       {status === 'error' ? (
         <p role="alert" className="notice">
           {t('player.error')}{' '}
@@ -181,7 +212,26 @@ function OpenPlayer({ tracks, state, index, track }: Props & { index: number; tr
           </a>
         </p>
       ) : (
-        <p className="hint">{t(needsPress ? 'player.needsPress' : 'player.previewHint')}</p>
+        <>
+          {full ? (
+            <p className="hint">
+              {needsPress && <>{t('player.needsPressFull')} </>}
+              <a href={track.spotifyUrl} target="_blank" rel="noreferrer">
+                {t('spotify.listenTo', { name: track.name })}
+              </a>
+            </p>
+          ) : (
+            <p className="hint">
+              {t(needsPress ? 'player.needsPress' : fullFailed ? 'player.fullFailed' : 'player.previewHint')}
+            </p>
+          )}
+          {!full && !fullFailed && auth.isConfigured && !auth.canStream() && (
+            <div className="player-sign-in">
+              <ConnectSpotify label={t('player.fullSongs')} returnTo={pathname} />
+              <span className="hint">{t('player.fullSongsHint')}</span>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

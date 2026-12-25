@@ -6,17 +6,22 @@
 
 export const AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 export const TOKEN_URL = 'https://accounts.spotify.com/api/token';
-export const SCOPES = ['playlist-read-private', 'playlist-read-collaborative'];
+/** What the Web Playback SDK needs, plus permission to start a song on it. */
+const STREAMING_SCOPES = ['streaming', 'user-read-email', 'user-read-private', 'user-modify-playback-state'];
+export const SCOPES = ['playlist-read-private', 'playlist-read-collaborative', ...STREAMING_SCOPES];
 
 const TOKEN_KEY = 'mixtape:spotify:token';
 const VERIFIER_KEY = 'mixtape:spotify:verifier';
 const STATE_KEY = 'mixtape:spotify:state';
+const RETURN_KEY = 'mixtape:spotify:return';
 
 export interface SpotifyToken {
   accessToken: string;
   refreshToken?: string;
   /** Epoch milliseconds. */
   expiresAt: number;
+  /** What the listener agreed to, separated by spaces. Missing on sign-ins from before full songs. */
+  scope?: string;
 }
 
 export interface AuthConfig {
@@ -64,6 +69,7 @@ interface TokenResponse {
   access_token: string;
   refresh_token?: string;
   expires_in: number;
+  scope?: string;
 }
 
 export class SpotifyAuth {
@@ -81,12 +87,14 @@ export class SpotifyAuth {
     return this.config.clientId.length > 0;
   }
 
-  /** Builds the Spotify consent URL and remembers the PKCE verifier. */
-  async beginLogin(): Promise<string> {
+  /** Builds the Spotify consent URL and remembers the PKCE verifier, and the page to come back to. */
+  async beginLogin(returnTo?: string): Promise<string> {
     const verifier = randomString(64);
     const state = randomString(16);
     this.session.setItem(VERIFIER_KEY, verifier);
     this.session.setItem(STATE_KEY, state);
+    if (returnTo) this.session.setItem(RETURN_KEY, returnTo);
+    else this.session.removeItem(RETURN_KEY);
     const params = new URLSearchParams({
       client_id: this.config.clientId,
       response_type: 'code',
@@ -97,6 +105,13 @@ export class SpotifyAuth {
       state,
     });
     return `${AUTHORIZE_URL}?${params.toString()}`;
+  }
+
+  /** The page sign-in started from, if it asked to come back. Forgets it. */
+  takeReturnPath(): string | undefined {
+    const path = this.session.getItem(RETURN_KEY) ?? undefined;
+    this.session.removeItem(RETURN_KEY);
+    return path;
   }
 
   /** Handles the redirect back from Spotify. */
@@ -154,6 +169,12 @@ export class SpotifyAuth {
     return this.readToken() !== undefined;
   }
 
+  /** Whether this sign-in allows full songs. Spotify also needs the listener to have Premium. */
+  canStream(): boolean {
+    const granted = this.readToken()?.scope?.split(' ') ?? [];
+    return STREAMING_SCOPES.every((scope) => granted.includes(scope));
+  }
+
   logout(): void {
     this.local.removeItem(TOKEN_KEY);
   }
@@ -179,10 +200,12 @@ export class SpotifyAuth {
     const data = (await response.json()) as TokenResponse;
     const previous = this.readToken();
     const refreshToken = data.refresh_token ?? previous?.refreshToken;
+    const scope = data.scope ?? (body.grant_type === 'refresh_token' ? previous?.scope : undefined);
     const token: SpotifyToken = {
       accessToken: data.access_token,
       expiresAt: this.now() + data.expires_in * 1000,
       ...(refreshToken ? { refreshToken } : {}),
+      ...(scope ? { scope } : {}),
     };
     this.local.setItem(TOKEN_KEY, JSON.stringify(token));
     return token;

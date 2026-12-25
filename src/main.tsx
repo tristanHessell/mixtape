@@ -13,15 +13,26 @@ import { voiceMemosEnabled } from './lib/features';
 import { ShareClient } from './lib/shareClient';
 import { SpotifyAuth, defaultAuthConfig } from './lib/spotify/auth';
 import { loadEmbedApi } from './lib/spotify/embed';
+import { createPlayerLoader } from './lib/spotify/player';
+import { loadWebPlaybackSdk, webPlaybackApi } from './lib/spotify/webPlayback';
 import { SpotifyClient } from './lib/spotify/api';
 
 const auth = new SpotifyAuth(defaultAuthConfig());
+const spotify = new SpotifyClient(() => auth.getAccessToken());
 const services: Services = {
   repository: new LocalStorageMixtapeRepository(),
   auth,
-  spotify: new SpotifyClient(() => auth.getAccessToken()),
+  spotify,
   shares: new ShareClient(() => auth.getAccessToken(), undefined, { voiceMemos: voiceMemosEnabled() }),
-  loadPlayer: loadEmbedApi,
+  loadPlayer: createPlayerLoader({
+    canStream: () => auth.canStream(),
+    loadFull: async () =>
+      webPlaybackApi(await loadWebPlaybackSdk(), {
+        getToken: () => auth.getAccessToken(),
+        startSong: (deviceId, uri) => spotify.startSong(deviceId, uri),
+      }),
+    loadEmbed: loadEmbedApi,
+  }),
   redirect: (url) => window.location.assign(url),
 };
 

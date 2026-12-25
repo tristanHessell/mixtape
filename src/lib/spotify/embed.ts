@@ -22,9 +22,13 @@ export interface EmbedController {
   destroy(): void;
   addListener(event: 'ready', handler: () => void): void;
   addListener(event: 'playback_update', handler: (event: { data: PlaybackUpdate }) => void): void;
+  /** Only from the full-song player: it can't be used, so switch to the embedded one. */
+  addListener(event: 'failed', handler: () => void): void;
 }
 
 export interface EmbedApi {
+  /** Plays full songs, but has no controls of its own. */
+  full?: boolean;
   /** Replaces `element` with the player's iframe. */
   createController(
     element: HTMLElement,

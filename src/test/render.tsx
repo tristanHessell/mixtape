@@ -17,6 +17,8 @@ export function fakeServices(overrides: Partial<Services> = {}) {
   const auth = {
     isConfigured: true,
     isLoggedIn: vi.fn(() => true),
+    canStream: vi.fn(() => false),
+    takeReturnPath: vi.fn(() => undefined),
     logout: vi.fn(),
     beginLogin: vi.fn(async () => 'https://accounts.spotify.com/authorize?x=1'),
     completeLogin: vi.fn(async () => ({ accessToken: 'a', expiresAt: 0 })),

@@ -98,6 +98,18 @@ export class SpotifyClient {
     return (await response.json()) as T;
   }
 
+  /** Plays a song on one of the listener's devices. Needs Premium. */
+  async startSong(deviceId: string, uri: string): Promise<void> {
+    const token = await this.getToken();
+    if (!token) throw new SpotifyApiError(401, 'Not signed in to Spotify');
+    const response = await this.fetchFn(`${API_BASE}/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uris: [uri] }),
+    });
+    if (!response.ok) throw new SpotifyApiError(response.status);
+  }
+
   private async getAll<T>(firstUrl: string): Promise<T[]> {
     const items: T[] = [];
     let url: string | null = firstUrl;
